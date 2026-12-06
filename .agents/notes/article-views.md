@@ -73,3 +73,20 @@ The article header's X is an outlined button like the rest of that row:
 it closes the article, a peer of prev/next. Dialog X buttons stay ghost:
 they belong to the dialog's title, not to a row of actions
 (2026-10-14).
+
+## Decisions
+
+- The open article renders in one centred column, 36em wide, at 18px on
+  desktop and 17px on phones, with 1.6 leading. The fixed measure holds lines
+  near 75 characters at every window size, and the size control scales the
+  title, metadata and body together.
+- Geist stays the default face. The Serif option uses a system reading stack,
+  so no font ships with the app.
+- Footnote ids and fragment hrefs take DOMPurify's `user-content-` prefix, and
+  aria IDREFs are rewritten to match. A feed id could otherwise collide with
+  an id the app renders.
+- Image width and height survive only as positive integers up to 10000. Bigger
+  or malformed values are dropped, and the existing `max-width` CSS limits the
+  render, so a feed cannot distort the layout.
+- Table colspan is kept from 1 to 1000 and rowspan from 1 to 65534. Other
+  values are removed.
