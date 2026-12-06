@@ -30,15 +30,15 @@ refusion is a web app for reading RSS and Atom feeds on your own server. It is a
 </p>
 
 - **Panes:** the open article sits in a third column beside the list on wide screens.
-- **Drawer:** the article slides over the list. Narrower windows use it even when Panes is chosen.
+- **Drawer:** the article slides over the list. Narrower windows use it even if you choose Panes.
 - **Full article and web page:** press `w` to fetch the whole article from the site, or `shift+w` to show the original page.
-  - Per feed, "Open articles as" picks which view an article starts in; turning a view off returns to that default.
-  - For link blogs and aggregators, "Links open: Feed's own page" opens the item's page on the feed's site (the post or the discussion) instead of the linked site.
-- **Web page CSS:** restyle a feed's pages in the web page view with your own CSS, for example to hide banners and sidebars or set a calmer font. The editor in the feed's settings shows a live preview of the feed's newest article.
-  - With CSS set, the page is always shown as a copy fetched by the server, so a site that leans heavily on scripts may not work there. Deleting the CSS brings back the original page.
+  - Per feed, "Open articles as" picks the view an article starts in. A view you turn off returns to that default.
+  - For link blogs and aggregators, "Links open: Feed's own page" opens the item's page on the feed's site. That page is the post or the discussion, not the linked site.
+- **Web page CSS:** use your own CSS to restyle a feed's pages in the web page view. Hide banners and sidebars, or set a calmer font. The editor in the feed's settings shows a live preview of the feed's newest article.
+  - With CSS set, refusion always shows a copy that the server fetches. A site that leans heavily on scripts may not work there. If you delete the CSS, the original page comes back.
 - **YouTube:** videos play inside the article view.
 - **Mark as read:** when an article opens, after a few seconds, or never.
-- **Typography:** articles sit in a centred reading column about 75 characters wide, with generous line spacing and headings scaled from the body text. The size control grows the title, metadata and body together, so the line length holds.
+- **Typography:** articles sit in a centred reading column about 75 characters wide, with generous line spacing and headings that scale from the body text. The size control grows the title, metadata and body together, so the line length holds.
 - **Text settings:** choose a sans, serif or mono face for articles, and relative ("3 hours ago") or absolute dates.
 
 <p align="center">
@@ -56,9 +56,9 @@ refusion is a web app for reading RSS and Atom feeds on your own server. It is a
 ### New articles
 
 - **Pull to refresh:** pull down on the sidebar or the list, or press `r` for the current view and `shift+r` for every feed.
-- **Progress:** each feed shows a spinner while it is checked, and a warning with the error when a check fails.
-- **New-articles pill:** articles that arrive while you read are counted at the top of the list, which stays where it is. Click the pill to load them.
-- **Schedule:** feeds are checked in the background.
+- **Progress:** each feed shows a spinner while refusion checks it, and a warning with the error when a check fails.
+- **New-articles pill:** refusion counts articles that arrive while you read at the top of the list. The list stays where it is. Click the pill to load them.
+- **Schedule:** refusion checks feeds in the background.
 
 ### Filters
 
@@ -73,7 +73,7 @@ refusion is a web app for reading RSS and Atom feeds on your own server. It is a
 - **Global filter:** removes matching articles from every feed.
 - **How filters combine:** an article passes through up to three filters: the global one, its folder's and its feed's.
   - If any of them hides the article, it stays hidden. No filter brings back what another hides, so order doesn't matter.
-  - Example: a folder keeps only articles with "harbor" in the title, and one of its feeds removes "sponsored". A sponsored harbor article is hidden by the feed filter. An article about trains is hidden by the folder filter.
+  - Example: a folder keeps only articles with "harbor" in the title, and one of its feeds removes "sponsored". The feed filter hides a sponsored harbor article. The folder filter hides an article about trains.
 - **Counts:** on the feeds page, each feed shows its hidden articles per filter, with an icon for each.
   - An article that several filters would hide counts once, under the most specific one: feed, then folder, then global.
   - The tag in "Also show filtered articles" follows the same rule.
@@ -99,8 +99,8 @@ refusion is a web app for reading RSS and Atom feeds on your own server. It is a
   <img src="./assets/screenshots/search.png" alt="Search results with excerpts and the matched words in bold" width="100%" />
 </p>
 
-- **Search:** covers feeds and article text. Words match as prefixes (`kern` finds "kernel") and all must match; excerpts show the hits in bold.
-- **Stars:** starred articles are saved as copies, so they survive when the feed or article is deleted.
+- **Search:** covers feeds and article text. Words match as prefixes (`kern` finds "kernel"), and all must match. Excerpts show the hits in bold.
+- **Stars:** refusion saves starred articles as copies, so they survive when the feed or article is deleted.
 - **Shortcuts:** Google Reader style (`j`/`k`, `m`, `s`, `g u`), and Inoreader style for the sidebar (`shift+n`/`shift+p`, `shift+x`).
 
 <p align="center">
@@ -126,11 +126,11 @@ Fusion provides the core: feed parsing and discovery, unread tracking, bookmarks
 - Pull to refresh with progress per feed, and the new-articles pill
 - Feed, folder and global filters
 - Finding feeds from a GitHub repo, a GitHub user or a subreddit
-- Stars that show on the same article in every feed it was posted to
+- Stars that show on the same article in every feed that carried it
 - Reorder mode, search excerpts and the text settings
 - Sidebar keyboard navigation, taken from the still-open upstream PR [#264](https://github.com/0x2E/fusion/pull/264)
 
-Upstream changes are merged in.
+I merge upstream changes in.
 
 ## Ideas from yarr
 
@@ -147,7 +147,7 @@ A few things here work the way [yarr](https://github.com/nkanaev/yarr) does them
 
 ### Installation
 
-Run the Docker image or a release binary; see [`docs/install.md`](./docs/install.md) for both, plus HTTPS, backups and moving over from Fusion. To build it yourself, see [Development](#development).
+Run the Docker image or a release binary. See [`docs/install.md`](./docs/install.md) for both, plus HTTPS, backups and moving over from Fusion. To build it yourself, see [Development](#development).
 
 ### Configuration
 
@@ -155,16 +155,16 @@ Settings are environment variables, listed with their defaults in [`.env.example
 
 ## Development
 
-- Go and Node.js versions are pinned in [`backend/go.mod`](./backend/go.mod) and [`frontend/package.json`](./frontend/package.json); you also need pnpm.
+- The repo pins the Go and Node.js versions in [`backend/go.mod`](./backend/go.mod) and [`frontend/package.json`](./frontend/package.json). You also need pnpm.
 - Build and test commands are in [`scripts.sh`](./scripts.sh), e.g. `./scripts.sh build`.
 
-[Issues](https://github.com/nicnic-cc/refusion/issues) are welcome; I'm not taking pull requests.
+[Issues](https://github.com/nicnic-cc/refusion/issues) are welcome. I'm not taking pull requests.
 
 ## Credits
 
-- [Fusion](https://github.com/0x2E/fusion) by Rook1e, which refusion is forked from
+- [Fusion](https://github.com/0x2E/fusion) by Rook1e, which refusion is a fork of
 - [yarr](https://github.com/nkanaev/yarr) by nkanaev, for the [ideas above](#ideas-from-yarr)
 - Feed parsing by [gofeed](https://github.com/mmcdole/gofeed)
 
 > [!NOTE]
-> **Built with AI help.** Most of what refusion adds to Fusion was written by coding agents, then reviewed, tried in the app and kept or thrown out by me. It's a personal tool shaped around how I read, not a polished product. The reader itself has no AI in it, so no summaries or recommendations.
+> **Built with AI help.** Coding agents wrote most of what refusion adds to Fusion. I reviewed each change, tried it in the app, and kept or threw it out. It's a personal tool shaped around how I read, not a polished product. The reader itself has no AI in it, so no summaries or recommendations.
