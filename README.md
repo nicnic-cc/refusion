@@ -38,7 +38,8 @@ refusion is a web app for reading RSS and Atom feeds on your own server. It is a
   - With CSS set, the page is always shown as a copy fetched by the server, so a site that leans heavily on scripts may not work there. Deleting the CSS brings back the original page.
 - **YouTube:** videos play inside the article view.
 - **Mark as read:** when an article opens, after a few seconds, or never.
-- **Text settings:** font and text size in the article view, and relative ("3 hours ago") or absolute dates.
+- **Typography:** articles sit in a centred reading column about 75 characters wide, with generous line spacing and headings scaled from the body text. The size control grows the title, metadata and body together, so the line length holds.
+- **Text settings:** choose a sans, serif or mono face for articles, and relative ("3 hours ago") or absolute dates.
 
 <p align="center">
   <img src="./assets/screenshots/feed-edit.png" alt="Edit feed dialog with the Open articles as, Links open and Web page CSS options" width="100%" />
