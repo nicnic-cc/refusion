@@ -1,0 +1,138 @@
+/* Fork article typography: one measured reading column for the open article.
+   Unlayered on purpose, so these rules beat the typeset ones in
+   @layer components without !important. The footnote rule at the end lets the
+   content sanitizer keep GFM's heading without an sr-only class. */
+
+.article-column {
+  font-family: var(--font-geist);
+  /* Both the size and the 36em measure follow --article-scale, so the 75-ish
+     characters per line hold when the reader sizes the text up. */
+  font-size: calc(18px * var(--article-scale, 1));
+  line-height: 1.6;
+  max-inline-size: 36em;
+  margin-inline: auto;
+  min-width: 0;
+}
+
+@media (max-width: 767px) {
+  .article-column {
+    font-size: calc(17px * var(--article-scale, 1));
+  }
+}
+
+/* The title and metadata sit outside .typeset, so they size from the column. */
+.article-column .article-column-title {
+  font-size: 1.6em;
+  line-height: 1.25;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.article-column .article-column-meta {
+  font-size: 0.875em;
+  line-height: 1.5;
+}
+
+/* The body inherits the column's size and face, including a chosen serif. */
+.article-column .typeset-article {
+  --typeset-font-mono: var(--font-geist-mono);
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1.6;
+}
+
+.article-column .typeset-article :is(h1, h2, h3, h4, h5, h6) {
+  font-family: inherit;
+}
+
+/* h2 is 1.4 and h3 is 1.2 of the body size, with a clear gap above. */
+.article-column .typeset-article h1 {
+  font-size: 1.5em;
+  line-height: 1.3;
+  margin-block-start: 1.8em;
+}
+
+.article-column .typeset-article h2 {
+  font-size: 1.4em;
+  line-height: 1.3;
+  margin-block-start: 1.8em;
+}
+
+.article-column .typeset-article h3 {
+  font-size: 1.2em;
+  line-height: 1.35;
+  margin-block-start: 1.6em;
+}
+
+.article-column .typeset-article h4 {
+  font-size: 1.05em;
+  line-height: 1.4;
+  margin-block-start: 1.4em;
+}
+
+/* A body that starts with a heading keeps the view's own gap above it. */
+.article-column .typeset-article > :first-child {
+  margin-block-start: 0;
+}
+
+.article-column .typeset-article a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+}
+
+.article-column .typeset-article img,
+.article-column .typeset-article video {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+}
+
+.article-column .typeset-article figcaption,
+.article-column .typeset-article caption {
+  font-size: 0.85em;
+  line-height: 1.45;
+  color: var(--typeset-muted);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.article-column .typeset-article blockquote {
+  margin-inline: 0;
+  border-inline-start: 3px solid var(--typeset-rule);
+  padding-inline-start: 1em;
+}
+
+.article-column .typeset-article table {
+  font-size: 1em;
+}
+
+.dark .article-column .typeset-article img,
+.dark .article-column .typeset-article video {
+  /* White-background screenshots glare against the dark reading surface. */
+  opacity: 0.92;
+}
+
+.dark .article-column .typeset-article blockquote {
+  border-inline-start-color: color-mix(
+    in oklab,
+    var(--primary) 60%,
+    transparent
+  );
+}
+
+/* GFM's footnote section starts with a "Footnotes" heading. Hide whichever
+   heading comes first so the content bead needs no class of its own. */
+.article-column
+  .typeset-article
+  section[data-footnotes]
+  > :is(h1, h2, h3, h4, h5, h6):first-child {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

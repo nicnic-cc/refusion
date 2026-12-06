@@ -234,68 +234,64 @@ export function ArticleView({
       ) : (
         <ScrollBox key={article.id} className="min-h-0 flex-1">
           <article className="min-w-0 px-4 py-6 sm:px-6 sm:py-8">
-            <div className="space-y-3">
-              <h1
-                className="text-[28px] font-bold leading-[1.3]"
-                style={appearance.title}
-              >
-                {article.title}
-              </h1>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                {article.feed_id > 0 ? (
-                  <button
-                    type="button"
-                    onClick={handleOpenFeed}
-                    className="flex max-w-48 items-center gap-1.5 rounded bg-muted px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent"
-                  >
-                    {feed && (
-                      <FeedFavicon
-                        src={getFaviconUrl(feed.link, feed.site_url)}
-                        className="h-3.5 w-3.5 rounded-sm"
-                      />
-                    )}
-                    <span className="truncate hover:underline">
-                      {feed?.name ?? bookmark?.feed_name ?? t("common.unknown")}
+            <div className="article-column" style={appearance.column}>
+              <div className="space-y-3">
+                <h1 className="article-column-title">{article.title}</h1>
+                <div className="article-column-meta flex flex-wrap items-center gap-x-2 gap-y-1">
+                  {article.feed_id > 0 ? (
+                    <button
+                      type="button"
+                      onClick={handleOpenFeed}
+                      className="flex max-w-48 items-center gap-1.5 rounded bg-muted px-2 py-1 font-medium text-muted-foreground transition-colors hover:bg-accent"
+                    >
+                      {feed && (
+                        <FeedFavicon
+                          src={getFaviconUrl(feed.link, feed.site_url)}
+                          className="h-3.5 w-3.5 rounded-sm"
+                        />
+                      )}
+                      <span className="truncate hover:underline">
+                        {feed?.name ?? bookmark?.feed_name ?? t("common.unknown")}
+                      </span>
+                    </button>
+                  ) : (
+                    <span className="flex max-w-48 items-center gap-1.5 rounded bg-muted px-2 py-1 font-medium text-muted-foreground">
+                      <span className="truncate">
+                        {bookmark?.feed_name ?? t("common.unknown")}
+                      </span>
                     </span>
-                  </button>
-                ) : (
-                  <span className="flex max-w-48 items-center gap-1.5 rounded bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
-                    <span className="truncate">
-                      {bookmark?.feed_name ?? t("common.unknown")}
-                    </span>
+                  )}
+                  <span className="text-muted-foreground">
+                    {formatDate(article.pub_date)}
                   </span>
-                )}
-                <span className="text-muted-foreground">
-                  {formatDate(article.pub_date)}
-                </span>
-                {safeOpenLink ? (
-                  <a
-                    href={safeOpenLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="truncate text-primary hover:underline"
-                  >
-                    {getLinkDomain(safeOpenLink)}
-                  </a>
-                ) : null}
+                  {safeOpenLink ? (
+                    <a
+                      href={safeOpenLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="truncate text-primary hover:underline"
+                    >
+                      {getLinkDomain(safeOpenLink)}
+                    </a>
+                  ) : null}
+                </div>
               </div>
+
+              {video && (
+                <div className="mt-6">
+                  <YoutubeEmbed
+                    id={video.id}
+                    vertical={video.vertical}
+                    title={article.title}
+                  />
+                </div>
+              )}
+
+              <div
+                className="typeset typeset-article mt-6 min-w-0 max-w-none"
+                dangerouslySetInnerHTML={bodyHtml}
+              />
             </div>
-
-            {video && (
-              <div className="mt-6">
-                <YoutubeEmbed
-                  id={video.id}
-                  vertical={video.vertical}
-                  title={article.title}
-                />
-              </div>
-            )}
-
-            <div
-              className="typeset typeset-article mt-6 min-w-0 max-w-none"
-              style={appearance.body}
-              dangerouslySetInnerHTML={bodyHtml}
-            />
           </article>
         </ScrollBox>
       )}

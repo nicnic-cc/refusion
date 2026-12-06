@@ -4,8 +4,10 @@ import {
   type ArticleFont,
 } from "@/store/article-appearance";
 
+// A system reading stack: the face comes from the reader's OS, so no font is
+// bundled. ui-serif is the platform's own reading serif.
 const serifStack =
-  'Georgia, Cambria, "Times New Roman", Times, "Noto Serif CJK SC", "Songti SC", serif';
+  'ui-serif, Charter, "Iowan Old Style", "Sitka Text", Cambria, Georgia, "Noto Serif CJK SC", "Songti SC", serif';
 
 // Sans is the stylesheet default, so it gets no override at all.
 export const articleFontFamilies: Record<ArticleFont, string | undefined> = {
@@ -14,23 +16,17 @@ export const articleFontFamilies: Record<ArticleFont, string | undefined> = {
   mono: "var(--font-geist-mono)",
 };
 
-// Inline styles for the title and the typeset body of the open article.
-export function useArticleAppearanceStyles(): {
-  title: CSSProperties;
-  body: CSSProperties;
-} {
+// Inline style for the reading column of the open article. The scale and the
+// face live on the column so the title, metadata and body grow together.
+export function useArticleAppearanceStyles(): { column: CSSProperties } {
   const font = useArticleAppearanceStore((s) => s.font);
   const scale = useArticleAppearanceStore((s) => s.scale);
   const family = articleFontFamilies[font];
 
   return {
-    title: { fontFamily: family },
-    body: {
+    column: {
       "--article-scale": scale / 100,
-      ...(family && {
-        "--typeset-font-body": family,
-        "--typeset-font-heading": family,
-      }),
+      ...(family && { fontFamily: family }),
     } as CSSProperties,
   };
 }

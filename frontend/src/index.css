@@ -8,6 +8,7 @@
 @import "./no-default-outline.css";
 @import "./fork-colors.css";
 @import "./fork-mobile.css";
+@import "./fork-article-typography.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -144,15 +145,6 @@
     sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";
   font-size: 14px;
   font-weight: 500;
-}
-
-.typeset-article {
-  --typeset-font-body: var(--font-geist);
-  --typeset-font-heading: var(--font-geist);
-  --typeset-font-mono: var(--font-geist-mono);
-  --typeset-size: calc(15px * var(--article-scale, 1));
-  --typeset-leading: 1.75;
-  --typeset-flow: 1.25em;
 }
 
 /* Rows that arrived with a reload; no "to" frame, so a selected row keeps its colour. */
