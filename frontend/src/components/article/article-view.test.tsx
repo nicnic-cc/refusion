@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import type { Item } from "@/lib/api";
 import type { ArticleViewState } from "@/hooks/use-article-view-state";
 import { ArticleView } from "./article-view";
@@ -69,5 +69,42 @@ describe("ArticleView body", () => {
 
     rerender(<ArticleView state={stateFor(first, true)} variant="pane" />);
     expect(container.querySelector(".typeset-article p")).toBe(paragraph);
+  });
+});
+
+describe("ArticleView footnote links", () => {
+  // Safari reloads the document on a fragment navigation, so the view must
+  // scroll to the note itself instead of letting the browser change the URL.
+  it("scrolls to an in-article fragment instead of navigating", () => {
+    const article = {
+      ...item(3),
+      content:
+        '<p><a href="#note-1" id="noteref-1">1</a></p><p id="note-1">Note</p>',
+    };
+    const { container } = render(
+      <ArticleView state={stateFor(article)} variant="pane" />,
+    );
+    const link = container.querySelector<HTMLAnchorElement>(
+      '.typeset-article a[href^="#"]',
+    )!;
+    const target = container.querySelector<HTMLElement>(
+      `[id="${link.getAttribute("href")!.slice(1)}"]`,
+    )!;
+    const scrollIntoView = vi.fn();
+    target.scrollIntoView = scrollIntoView;
+    const event = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+    });
+
+    act(() => {
+      link.dispatchEvent(event);
+    });
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+    expect(event.defaultPrevented).toBe(true);
+    expect(target.getAttribute("tabindex")).toBe("-1");
+    expect(document.activeElement).toBe(target);
   });
 });

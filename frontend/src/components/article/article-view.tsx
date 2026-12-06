@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef, type MouseEvent as ReactMouseEvent } from "react";
 import {
   Circle,
   CircleCheck,
@@ -35,6 +35,10 @@ const getLinkDomain = (url: string) => {
     return url;
   }
 };
+
+// Elements a browser already puts in the Tab order, so they take focus as-is.
+const FOCUSABLE_SELECTOR =
+  "a[href], button, input, select, textarea, [tabindex], [contenteditable]";
 
 export function ArticleView({
   state,
@@ -73,6 +77,34 @@ export function ArticleView({
 
   const appearance = useArticleAppearanceStyles();
   const isMobile = useIsMobile();
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  // Safari reloads the document on a fragment navigation, so footnote refs and
+  // back-links scroll here instead of writing a hash into the URL. Focus moves
+  // with the scroll, as it does for a native fragment link.
+  const handleContentClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    const anchor = (event.target as Element).closest("a[href^='#']");
+    if (!(anchor instanceof HTMLAnchorElement)) return;
+    const id = anchor.getAttribute("href")?.slice(1);
+    if (!id) return;
+    const target = document.getElementById(id);
+    if (!target || !contentRef.current?.contains(target)) return;
+    event.preventDefault();
+    target.scrollIntoView({ block: "start" });
+    if (!target.matches(FOCUSABLE_SELECTOR)) {
+      target.setAttribute("tabindex", "-1");
+    }
+    target.focus({ preventScroll: true });
+  };
 
   const showingFullText = fullText !== null;
   const articleHtml = article?.content;
@@ -288,6 +320,8 @@ export function ArticleView({
               )}
 
               <div
+                ref={contentRef}
+                onClick={handleContentClick}
                 className="typeset typeset-article mt-6 min-w-0 max-w-none"
                 dangerouslySetInnerHTML={bodyHtml}
               />
