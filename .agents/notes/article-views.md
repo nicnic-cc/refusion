@@ -48,6 +48,18 @@ The iframe always loads our own route (`GET /items/:id/page`,
   carries `Origin: null`, so `corsMiddleware` lets `Sec-Fetch-Site:
   same-origin` past the `FUSION_CORS_ALLOWED_ORIGINS` check.
 - Accepted cost: script-heavy sites may break in the opaque origin.
+- The iframe is invisible (`opacity-0`) over the app's background until its
+  `load` event (2026-12-15). Theming only the iframe's background still showed
+  a white flash in Safari in dark mode, and a dark site flashed white until
+  its stylesheet arrived. `next-themes` already sets `color-scheme` on
+  `<html>`, which is what gives a page with no background an opaque white
+  canvas, so `bg-white` stays on the iframe. The cost is that the page shows
+  only once everything has loaded, not progressively, so a spinner fades in
+  after 300 ms (a fast page never shows it). A `load` for `about:blank` is
+  ignored.
+- Trying this against a test site: the copy gets a `<base>` pointing at the
+  site, so the site must be reachable from the browser. A `127.0.0.1` test
+  site made its stylesheet fail to load in the browser and looked like a bug.
 
 ## Item permalink
 
