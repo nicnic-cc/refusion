@@ -10,6 +10,7 @@ import { setUnauthorizedCallback } from "@/lib/api";
 import { defaultArticleFilter } from "@/lib/article-filter";
 import { preloadLocaleMessages } from "@/lib/i18n";
 import { queryClient } from "@/lib/query-client";
+import { sendToLogin } from "@/lib/return-path";
 import { registerPWA } from "@/lib/pwa";
 import { usePreferencesStore } from "@/store";
 import "./index.css";
@@ -44,9 +45,7 @@ window.addEventListener("pageshow", (event) => {
   }
 });
 
-setUnauthorizedCallback(() => {
-  window.location.href = "/login";
-});
+setUnauthorizedCallback(sendToLogin);
 
 const initialLocale = usePreferencesStore.getState().locale;
 document.documentElement.lang = initialLocale;

@@ -31,6 +31,14 @@ export function rememberReturnPath(path: string): void {
   }
 }
 
+// A session that expires mid-use lands here from the global 401 handler; the
+// page is kept so the next login brings the reader back to it.
+export function sendToLogin(): void {
+  const { pathname, search, hash } = window.location;
+  if (pathname !== "/login") rememberReturnPath(pathname + search + hash);
+  window.location.href = "/login";
+}
+
 export function takeReturnPath(): string | null {
   try {
     const stored = sessionStorage.getItem(KEY);

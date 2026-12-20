@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
-import { safeReturnPath } from "./return-path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { safeReturnPath, sendToLogin, takeReturnPath } from "./return-path";
 
 describe("safeReturnPath", () => {
   it.each([
@@ -16,5 +16,28 @@ describe("safeReturnPath", () => {
     [null, null],
   ])("%s -> %s", (raw, want) => {
     expect(safeReturnPath(raw)).toBe(want);
+  });
+});
+
+describe("sendToLogin", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+  });
+
+  it("remembers the open page before going to login", () => {
+    const location = {
+      origin: "http://reader.test",
+      pathname: "/feeds/12/all",
+      search: "?article=3481",
+      hash: "",
+      href: "http://reader.test/feeds/12/all?article=3481",
+    };
+    vi.stubGlobal("location", location);
+
+    sendToLogin();
+
+    expect(location.href).toBe("/login");
+    expect(takeReturnPath()).toBe("/feeds/12/all?article=3481");
   });
 });

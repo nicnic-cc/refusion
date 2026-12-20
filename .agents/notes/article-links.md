@@ -3,8 +3,8 @@
 Links that open one article in refusion from outside it, such as from a
 webhook message, and the login that must not lose them. Code:
 `backend/internal/config/public_url.go`, `backend/internal/model/article_link.go`,
-`frontend/src/lib/return-path.ts` and the root guard in
-`frontend/src/routes/__root.tsx`. The variable is documented in
+`frontend/src/lib/return-path.ts`, the root guard in
+`frontend/src/routes/__root.tsx` and the 401 handler in `frontend/src/main.tsx`. The variable is documented in
 [`.env.example`](../../.env.example).
 
 ## Decisions
@@ -28,3 +28,6 @@ webhook message, and the login that must not lose them. Code:
   changes upstream backend files for the same result.
 - 2026-12-20 (agent): the stored path is checked as same-origin again when
   read, before any redirect.
+- 2026-12-20 (user): a session that expires mid-use also keeps the page. The
+  global 401 handler (`sendToLogin`, registered in `frontend/src/main.tsx`)
+  stores it before going to `/login`, and the same root guard returns to it.
