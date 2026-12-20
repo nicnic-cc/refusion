@@ -32,6 +32,8 @@ checks in [`dev.md`](../dev.md).
   and cascade design
 - `frontend-design.md`: frontend interaction model, URL state, data-flow
   and read-state undo design
+- `article-links.md` (fork): `FUSION_PUBLIC_URL`, links that open one
+  article, and the login that returns to them
 - `article-views.md` (fork): feed text, full article and web page views,
   the per-feed default view, web page sandboxing, item permalinks, and the
   reading column and sanitizer decisions
