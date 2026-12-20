@@ -13,6 +13,7 @@ import {
   resetSettingsPull,
   useRemoteThemeSync,
 } from "@/lib/settings-sync";
+import { rememberReturnPath, takeReturnPath } from "@/lib/return-path";
 
 // A positive probe is cached for the lifetime of the document so SPA
 // navigations don't re-hit the network; a fresh page load re-checks. A session
@@ -55,7 +56,12 @@ export const Route = createRootRoute({
     void prefetchRemoteSettings();
     if (!(await hasValidSession())) {
       resetSettingsPull();
+      rememberReturnPath(location.href);
       throw redirect({ to: "/login" });
+    }
+    const returnPath = takeReturnPath();
+    if (returnPath) {
+      throw redirect({ href: returnPath, replace: true });
     }
 
     // Applies synced preferences before the first authenticated screen
