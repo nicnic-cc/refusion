@@ -17,6 +17,7 @@ type Config struct {
 	CORSAllowedOrigins []string // Allowed Origins for CORS. Empty means allow all.
 	TrustedProxies     []string // Trusted reverse proxies for client IP resolution. Empty disables proxy trust.
 	AllowPrivateFeeds  bool     // Allow pulling private/localhost feed URLs.
+	PublicURL          string   // Address people open refusion at, without a trailing slash; empty when unset.
 
 	PullInterval    int // Pull interval in seconds (default: 1800 = 30 min)
 	PullTimeout     int // Request timeout in seconds (default: 30)
@@ -120,6 +121,11 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
+	publicURL, err := parsePublicURL(os.Getenv("FUSION_PUBLIC_URL"))
+	if err != nil {
+		return nil, err
+	}
+
 	logLevel := os.Getenv("FUSION_LOG_LEVEL")
 	if logLevel == "" {
 		logLevel = "INFO"
@@ -138,6 +144,7 @@ func Load() (*Config, error) {
 		CORSAllowedOrigins: corsAllowedOrigins,
 		TrustedProxies:     trustedProxies,
 		AllowPrivateFeeds:  allowPrivateFeeds,
+		PublicURL:          publicURL,
 		PullInterval:       pullInterval,
 		PullTimeout:        pullTimeout,
 		PullConcurrency:    pullConcurrency,
