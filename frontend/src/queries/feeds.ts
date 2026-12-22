@@ -133,7 +133,7 @@ export function useUpdateFeed() {
         .getQueryData<Feed[]>(queryKeys.feeds.list())
         ?.find((f) => f.id === updated.id);
       qc.setQueryData(queryKeys.feeds.list(), (old: Feed[] | undefined) =>
-        // The PATCH response has no counts, so keep the cached ones.
+        // Keep counts that may have changed while the edit was in flight.
         old?.map((f) =>
           f.id === updated.id
             ? {
