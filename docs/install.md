@@ -1,6 +1,8 @@
 # Install
 
-refusion is one program and one SQLite file. Run it as a Docker image or as a plain binary. Every setting is an environment variable, listed in [`.env.example`](../.env.example); `FUSION_PASSWORD` is the only one you must set, and the app refuses to start without it.
+refusion is one program and one SQLite file. Run it as a Docker image or as a plain binary. For a password login, set the password or its file path. See [`.env.example`](../.env.example) for settings, including OIDC.
+
+Use the file settings with Docker secrets or systemd credentials to keep secret values out of the process environment. Make the files readable by the app's user. Unset the corresponding plain variables before you switch.
 
 ## Docker
 

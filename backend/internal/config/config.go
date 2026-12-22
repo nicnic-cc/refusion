@@ -10,7 +10,7 @@ import (
 
 type Config struct {
 	DBPath        string
-	Password      string // Plaintext password from env
+	Password      string
 	Port          int
 	FeverUsername string // Username used to derive Fever API key.
 
@@ -52,9 +52,9 @@ func Load() (*Config, error) {
 		dbPath = "fusion.db"
 	}
 
-	password := os.Getenv("FUSION_PASSWORD")
-	if password == "" {
-		password = os.Getenv("PASSWORD")
+	password, err := readSecretEnv("FUSION_PASSWORD", "PASSWORD")
+	if err != nil {
+		return nil, err
 	}
 
 	allowEmptyPassword, err := getEnvBool("FUSION_ALLOW_EMPTY_PASSWORD", false)
@@ -65,7 +65,7 @@ func Load() (*Config, error) {
 	oidcIssuer := os.Getenv("FUSION_OIDC_ISSUER")
 
 	if strings.TrimSpace(password) == "" && strings.TrimSpace(oidcIssuer) == "" && !allowEmptyPassword {
-		return nil, fmt.Errorf("FUSION_PASSWORD or FUSION_OIDC_ISSUER is required (or set FUSION_ALLOW_EMPTY_PASSWORD=true for anonymous mode)")
+		return nil, fmt.Errorf("FUSION_PASSWORD (or FUSION_PASSWORD_FILE) or FUSION_OIDC_ISSUER is required (or set FUSION_ALLOW_EMPTY_PASSWORD=true for anonymous mode)")
 	}
 
 	port := os.Getenv("FUSION_PORT")
@@ -109,6 +109,11 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	loginBlock, err := getEnvInt("FUSION_LOGIN_BLOCK", 300, 1)
+	if err != nil {
+		return nil, err
+	}
+
+	oidcClientSecret, err := readSecretEnv("FUSION_OIDC_CLIENT_SECRET")
 	if err != nil {
 		return nil, err
 	}
@@ -157,10 +162,52 @@ func Load() (*Config, error) {
 
 		OIDCIssuer:       oidcIssuer,
 		OIDCClientID:     os.Getenv("FUSION_OIDC_CLIENT_ID"),
-		OIDCClientSecret: os.Getenv("FUSION_OIDC_CLIENT_SECRET"),
+		OIDCClientSecret: oidcClientSecret,
 		OIDCRedirectURI:  os.Getenv("FUSION_OIDC_REDIRECT_URI"),
 		OIDCAllowedUser:  os.Getenv("FUSION_OIDC_ALLOWED_USER"),
 	}, nil
+}
+
+// Credential files keep secret values out of the environment. Reject conflicts
+// so a stale environment variable cannot mask a mounted credential.
+func readSecretEnv(name string, legacy ...string) (string, error) {
+	var value, valueName string
+	for _, n := range append([]string{name}, legacy...) {
+		if v := os.Getenv(n); v != "" {
+			value, valueName = v, n
+			break
+		}
+	}
+
+	fileVar := name + "_FILE"
+	path := os.Getenv(fileVar)
+	if path == "" {
+		return value, nil
+	}
+	if value != "" {
+		return "", fmt.Errorf("%s and %s are both set; use only one", valueName, fileVar)
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("read %s: %w", fileVar, err)
+	}
+
+	// Strip a single trailing newline (editors and `echo` add one) but nothing
+	// else: passwords may legitimately start or end with spaces.
+	secret := string(data)
+	if strings.HasSuffix(secret, "\r\n") {
+		secret = strings.TrimSuffix(secret, "\r\n")
+	} else {
+		secret = strings.TrimSuffix(secret, "\n")
+	}
+	// Same blank test the auth layer applies to Config.Password: a file that is
+	// only whitespace would otherwise silently disable password auth.
+	if strings.TrimSpace(secret) == "" {
+		return "", fmt.Errorf("%s points to an empty or whitespace-only file", fileVar)
+	}
+
+	return secret, nil
 }
 
 func getEnvString(key, defaultVal string) string {
