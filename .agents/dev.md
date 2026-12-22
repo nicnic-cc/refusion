@@ -45,3 +45,23 @@ If your change is scoped, you can run a smaller test subset first, but run
 the relevant final checks before committing.
 
 Full CI-equivalent run: `./scripts.sh test`.
+
+## Live try
+
+The user tries a change on the dev servers, never on a build.
+
+- Frontend: the Vite dev server, so edits reload in place. Its `/api` proxy targets port 8080.
+- Backend: `go run`, in anonymous mode. Sessions live in memory, so with a password every restart logs the user out.
+- Restart the backend only after a Go change, and keep the same database, so the user's test data stays.
+
+```shell
+# backend/, with a database outside the repo
+FUSION_DB_PATH=<scratch>/fusion.db FUSION_ALLOW_EMPTY_PASSWORD=true FUSION_PORT=8080 go run ./cmd/fusion
+```
+
+```shell
+# frontend/
+pnpm exec vite --host 0.0.0.0 --port <port>
+```
+
+Add `FUSION_ALLOW_PRIVATE_FEEDS=true` for local test feeds. Add `FUSION_ALLOW_PRIVATE_WEBHOOKS=true` for local webhook receivers. Anonymous mode also refuses webhook edits without it.
