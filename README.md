@@ -17,6 +17,7 @@ refusion is a web app for reading RSS and Atom feeds on your own server. It is a
 - **Reading:** two layouts (drawer and panes), full article text or the original page on demand, your own CSS for a feed's pages, YouTube in the article view
 - **New articles:** automatic checks and pull to refresh, with progress per feed
 - **Filters:** hide (or show only) articles per feed, per folder or everywhere, with a live preview
+- **Webhooks:** send each new article to ntfy, Pushover, Home Assistant or any HTTP receiver
 - **Organising:** folders in your own order, mark all as read, OPML import and export
 - **Search:** feeds and article text, with excerpts and Google Reader shortcuts
 - **Self-hosting:** one binary and one SQLite file, Fever API for mobile apps, a PWA
@@ -78,11 +79,27 @@ refusion is a web app for reading RSS and Atom feeds on your own server. It is a
   - An article that several filters would hide counts once, under the most specific one: feed, then folder, then global.
   - The tag in "Also show filtered articles" follows the same rule.
 - **Hidden everywhere:** filtered articles stay out of lists, unread counts, search and Fever apps. In a single feed, "Also show filtered articles" brings them back, dimmed and tagged with the filter that hid them.
+- **On and off:** switch a filter off in its dialog. It keeps its conditions and hides nothing.
+
+### Webhooks
+
+<p align="center">
+  <img src="./assets/screenshots/webhooks.png" alt="The webhook editor with its on switch, the feeds it covers, the conditions and request folded, and a preview of the request with masked secrets" width="100%" />
+</p>
+
+- **One request per new article:** use it for phone notifications through ntfy or Pushover, or to send articles to Home Assistant or your own app.
+- **Scope and conditions:** pick the folders and feeds a webhook covers. Conditions narrow that further, the same way as in filters. refusion does not send articles that a filter hides.
+- **Your own request:** you set the method, URL, headers and body. The body is a template, and refusion escapes each value for the place it goes.
+- **Secrets:** refusion never shows a saved token again, also when the token goes in the body.
+- **Preview and test:** the editor shows the exact request for the newest article in scope. Send test sends it once.
+- **Delivery:** refusion sends in the background and retries failed sends. Each webhook shows its last result.
+- **On Manage feeds:** each folder and feed has a webhook icon. Click it to edit the webhooks that name that folder or feed, or to add one.
+- **Details:** [`docs/webhooks.md`](./docs/webhooks.md) covers templates, the signature header, and example requests for ntfy and Pushover.
 
 ### Organising
 
 <p align="center">
-  <img src="./assets/screenshots/feeds.png" alt="Manage feeds: folders with their own filter buttons, the global filter and per-filter hidden counts on each feed" width="100%" />
+  <img src="./assets/screenshots/feeds.png" alt="Manage feeds: the global filter, the webhooks for all feeds, and folders and feeds with webhook buttons, filter buttons and hidden counts per filter" width="100%" />
 </p>
 
 - **Adding feeds:** paste a site's address and refusion finds its feeds. That also works for GitHub repos, GitHub users and subreddits.
@@ -125,6 +142,7 @@ Fusion provides the core: feed parsing and discovery, unread tracking, bookmarks
 - Per-feed settings for which view articles open in, for links to the feed's own page, and custom CSS for the web page view
 - Pull to refresh with progress per feed, and the new-articles pill
 - Feed, folder and global filters
+- Webhooks for new articles
 - Finding feeds from a GitHub repo, a GitHub user or a subreddit
 - Stars that show on the same article in every feed that carried it
 - Reorder mode, search excerpts and the text settings
