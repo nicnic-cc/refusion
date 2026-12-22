@@ -2,9 +2,11 @@ package pull
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +22,7 @@ func TestFetchAndParseSendsConditionalHeadersAndHandles304(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotIfNoneMatch = r.Header.Get("If-None-Match")
 		gotIfModifiedSince = r.Header.Get("If-Modified-Since")
+		w.Header().Set("Retry-After", strconv.FormatInt(math.MaxInt64, 10))
 		w.Header().Set("ETag", `"next-etag"`)
 		w.Header().Set("Last-Modified", "Mon, 02 Jan 2006 15:04:05 GMT")
 		w.WriteHeader(http.StatusNotModified)
@@ -50,6 +53,9 @@ func TestFetchAndParseSendsConditionalHeadersAndHandles304(t *testing.T) {
 	}
 	if result.HTTPStatus != http.StatusNotModified {
 		t.Fatalf("expected status 304, got %d", result.HTTPStatus)
+	}
+	if result.RetryAfterUntil != math.MaxInt64 {
+		t.Fatalf("overflowing Retry-After = %d, want %d", result.RetryAfterUntil, int64(math.MaxInt64))
 	}
 }
 

@@ -223,7 +223,10 @@ function GeneralContent() {
               });
           }}
         >
-          <SelectTrigger className="w-auto gap-2 border-border">
+          <SelectTrigger
+            aria-label={t("settings.language.label")}
+            className="w-auto gap-2 border-border"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -264,7 +267,10 @@ function GeneralContent() {
             );
           }}
         >
-          <SelectTrigger className="w-auto gap-2 border-border">
+          <SelectTrigger
+            aria-label={t("settings.theme.label")}
+            className="w-auto gap-2 border-border"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -304,7 +310,10 @@ function GeneralContent() {
             );
           }}
         >
-          <SelectTrigger className="w-auto gap-2 border-border">
+          <SelectTrigger
+            aria-label={t("settings.articlePageSize.label")}
+            className="w-auto gap-2 border-border"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -342,7 +351,10 @@ function GeneralContent() {
             );
           }}
         >
-          <SelectTrigger className="w-auto gap-2 border-border">
+          <SelectTrigger
+            aria-label={t("settings.autoMarkRead.label")}
+            className="w-auto gap-2 border-border"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -390,7 +402,10 @@ function GeneralContent() {
             setReadingLayout(v);
           }}
         >
-          <SelectTrigger className="w-auto gap-2 border-border">
+          <SelectTrigger
+            aria-label={t("settings.readingLayout.label")}
+            className="w-auto gap-2 border-border"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -421,7 +436,10 @@ function GeneralContent() {
             setDateFormat(v);
           }}
         >
-          <SelectTrigger className="w-auto gap-2 border-border">
+          <SelectTrigger
+            aria-label={t("settings.dateFormat.label")}
+            className="w-auto gap-2 border-border"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -452,7 +470,10 @@ function GeneralContent() {
             setArticleLoading(v);
           }}
         >
-          <SelectTrigger className="w-auto gap-2 border-border">
+          <SelectTrigger
+            aria-label={t("settings.articleLoading.label")}
+            className="w-auto gap-2 border-border"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

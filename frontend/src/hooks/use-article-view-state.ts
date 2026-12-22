@@ -40,6 +40,10 @@ export function useArticleViewState() {
     articleFilter,
   } = useUrlState();
   const { getFeedById } = useFeedLookup();
+  const currentArticleId = useRef(selectedArticleId);
+  useEffect(() => {
+    currentArticleId.current = selectedArticleId;
+  }, [selectedArticleId]);
 
   const {
     articles,
@@ -143,6 +147,10 @@ export function useArticleViewState() {
         const bookmark = getBookmarkByItemId(article.id, article.link);
         if (bookmark) {
           await deleteBookmark.mutateAsync(bookmark.id);
+          // An orphan has no article to show once its snapshot is gone.
+          if (article.id < 0 && currentArticleId.current === article.id) {
+            setSelectedArticle(null);
+          }
         }
       } else {
         await createBookmark.mutateAsync(article);

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -172,6 +173,9 @@ func parseRetryAfter(value string, now int64) int64 {
 	if seconds, err := strconv.ParseInt(value, 10, 64); err == nil {
 		if seconds <= 0 {
 			return 0
+		}
+		if now > math.MaxInt64-seconds {
+			return math.MaxInt64
 		}
 		return now + seconds
 	}

@@ -7,6 +7,24 @@ import (
 	"testing"
 )
 
+func TestGroupNameValidationTrimsAndRejectsWhitespace(t *testing.T) {
+	h, _ := newAnonTestHandler(t, &recordingPuller{})
+	router := h.SetupRouter()
+	hdr := map[string]string{"Content-Type": "application/json"}
+	w := performRequest(router, http.MethodPost, "/api/groups", strings.NewReader(`{"name":"   "}`), hdr)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("blank create status = %d, want 400", w.Code)
+	}
+	w = performRequest(router, http.MethodPost, "/api/groups", strings.NewReader(`{"name":"  News  "}`), hdr)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"name":"News"`) {
+		t.Errorf("padded create status %d, response %s", w.Code, w.Body)
+	}
+	w = performRequest(router, http.MethodPatch, "/api/groups/1", strings.NewReader(`{"name":"   "}`), hdr)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("blank rename status = %d, want 400", w.Code)
+	}
+}
+
 func TestCreateGroupNameConflictReturnsBadRequest(t *testing.T) {
 	h, _ := newFeverTestHandler(t)
 	h.allowAnonAPI = true

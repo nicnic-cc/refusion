@@ -4,19 +4,23 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { itemAPI, type Feed, type Item } from "@/lib/api";
 import { useArticleViewState } from "./use-article-view-state";
 
-const url = vi.hoisted(() => ({ selectedArticleId: 1 as number | null }));
+const { url, selectArticle, deleteBookmark } = vi.hoisted(() => ({
+  url: { selectedArticleId: 1 as number | null },
+  selectArticle: vi.fn(),
+  deleteBookmark: vi.fn(),
+}));
 vi.mock("@/hooks/use-url-state", () => ({
   useUrlState: () => ({
     selectedArticleId: url.selectedArticleId,
     selectedFeedId: 7,
     selectedGroupId: null,
     articleFilter: "all",
-    setSelectedArticle: () => {},
+    setSelectedArticle: selectArticle,
     setSelectedFeed: () => {},
   }),
 }));
 
-const articles = [1, 2].map(
+const articles = [1, 2, -3].map(
   (id) =>
     ({
       id,
@@ -33,10 +37,11 @@ vi.mock("@/hooks/use-article-list", () => ({
     indexById: new Map([
       [1, 0],
       [2, 1],
+      [-3, 2],
     ]),
-    isStarredMode: false,
-    isItemStarred: () => false,
-    getBookmarkByItemId: () => null,
+    isStarredMode: url.selectedArticleId === -3,
+    isItemStarred: (id: number) => id === -3,
+    getBookmarkByItemId: (id: number) => (id === -3 ? { id: 3 } : null),
   }),
 }));
 vi.mock("@/hooks/use-keyboard", () => ({
@@ -55,7 +60,7 @@ vi.mock("@/queries/items", () => ({
 }));
 vi.mock("@/queries/bookmarks", () => ({
   useCreateBookmark: () => ({}),
-  useDeleteBookmark: () => ({}),
+  useDeleteBookmark: () => ({ mutateAsync: deleteBookmark }),
 }));
 vi.mock("@/queries/feeds", () => ({
   useFeedLookup: () => ({
@@ -72,6 +77,19 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 afterEach(() => {
   cleanup();
   url.selectedArticleId = 1;
+  selectArticle.mockClear();
+  deleteBookmark.mockReset();
+});
+
+it("closes a snapshot when its orphan bookmark is removed", async () => {
+  url.selectedArticleId = -3;
+  deleteBookmark.mockResolvedValue(3);
+  const { result } = renderHook(() => useArticleViewState());
+
+  await act(() => result.current.handleToggleStar());
+
+  expect(deleteBookmark).toHaveBeenCalledWith(3);
+  expect(selectArticle).toHaveBeenCalledWith(null);
 });
 
 const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));

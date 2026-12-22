@@ -9,6 +9,23 @@ import (
 	"time"
 )
 
+func TestSearchFeedsTreatsWildcardsAsLiterals(t *testing.T) {
+	store, _ := setupTestDB(t)
+	defer closeStore(t, store)
+
+	want := mustCreateFeed(t, store, 1, `100%_notes\work`, "https://example.com/one.xml", "", "")
+	mustCreateFeed(t, store, 1, "100X-notes", "https://example.com/two.xml", "", "")
+	for _, term := range []string{"%", "_", `\`} {
+		results, err := store.SearchFeeds(term)
+		if err != nil {
+			t.Fatalf("SearchFeeds(%q): %v", term, err)
+		}
+		if len(results) != 1 || results[0].ID != want.ID {
+			t.Errorf("SearchFeeds(%q) = %v, want only feed %d", term, results, want.ID)
+		}
+	}
+}
+
 func TestListFeeds(t *testing.T) {
 	store, _ := setupTestDB(t)
 	defer closeStore(t, store)
