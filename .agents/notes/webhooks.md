@@ -122,9 +122,9 @@ Code: `backend/internal/handler/webhook.go`.
   update, enable and test answer 403 there, unless
   `FUSION_ALLOW_PRIVATE_WEBHOOKS` is true. List, get, disable and delete
   stay open, so a webhook can always be stopped.
-- Preview answers 403 there too when the draft names a saved webhook. The caller writes the template, so `truncate` or `slice`
-  would read a saved token piece by piece past the masker, which only knows
-  whole values. A draft without an id reads nothing saved and stays open,
+- Preview answers 403 there too when the draft names a saved webhook. The
+  caller writes the template, so `truncate` or `slice` would read a saved
+  token piece by piece past the masker, which only knows whole values. A draft without an id reads nothing saved and stays open,
   so a new webhook can still be previewed.
 - The handler gets the dispatcher and sender through `SetWebhooks`, kept in
   a map in the fork file, so upstream's `Handler` and `New` stay untouched.
@@ -220,21 +220,3 @@ Code: `frontend/src/components/feed/webhook-coverage.tsx`.
   never show.
 - The markers reach the one mounted editor through a small store in the
   same file, so `feeds.lazy.tsx` gains one line instead of a provider.
-
-## Decisions
-
-From the bug-sweep fixes of 2026-12-22.
-
-- 2026-12-22 (user): an empty content type keeps no body escaping. The
-  content type picks the escaper, and a body with none is plain text.
-- 2026-12-22 (agent): in anonymous mode the preview refuses a draft that
-  names a saved webhook (an id in the body). A draft without an id reads
-  nothing saved and stays allowed, because the default deployment runs
-  anonymous and the new-webhook preview has no secret to leak.
-- 2026-12-22 (agent): the sidebar chords check `isLayerOpen()` from
-  `use-keyboard.ts`, as the other shortcut hooks do, so they wait while the
-  webhook editor is open. The check skips mobile, where the sidebar is
-  itself a Sheet.
-- 2026-12-22 (agent): a header rename in the editor keeps the saved value
-  only while the name is unchanged. Any other name change opens the value
-  for input and never sends an empty value.
