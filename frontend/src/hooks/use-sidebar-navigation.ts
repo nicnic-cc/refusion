@@ -7,7 +7,7 @@ import {
 } from "@/store";
 import { useCollapsedGroupsStore } from "@/store/collapsed-groups";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { isTypingTarget } from "./use-keyboard";
+import { isLayerOpen, isTypingTarget } from "./use-keyboard";
 import { usePrefetchList } from "./use-prefetch-list";
 import { useUrlActions } from "./use-url-state";
 
@@ -124,6 +124,12 @@ export function useSidebarNavigation(nodes: SidebarNode[]) {
         ui.isImportOpmlOpen ||
         ui.isShortcutsOpen
       ) {
+        return;
+      }
+
+      // Fork: a dialog such as the webhook editor covers the desktop sidebar.
+      // On mobile the sidebar is itself a Sheet, and the check below applies.
+      if (!state.isMobile && isLayerOpen()) {
         return;
       }
 

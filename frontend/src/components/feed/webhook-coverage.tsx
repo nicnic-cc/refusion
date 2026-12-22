@@ -66,7 +66,7 @@ const feedMarkerHooks = (webhooks: Webhook[], feedId: number) =>
   );
 
 const allFeedsHooks = (webhooks: Webhook[]) =>
-  markerHooks(webhooks, (w) => w.enabled && w.scope_all);
+  markerHooks(webhooks, (w) => w.scope_all);
 
 
 export function groupMarkerNames(webhooks: Webhook[], groupId: number) {
