@@ -7,6 +7,10 @@ import {
   FeedFilterControl,
   GroupFilterControl,
 } from "@/components/feed/feed-filter-control";
+import {
+  FeedWebhookMarker,
+  GroupWebhookMarker,
+} from "@/components/feed/webhook-coverage";
 import { ReorderControls } from "@/components/feed/reorder-controls";
 import { Input } from "@/components/ui/input";
 import {
@@ -31,9 +35,7 @@ export interface FeedGroupReorder {
 
 interface FeedGroupCardProps {
   group: Group;
-  togglingFilterFeedIds: ReadonlySet<number>;
   onOpenFilter: (feedId: number) => void;
-  onToggleFilter: (feedId: number, enabled: boolean) => void;
   reorder?: FeedGroupReorder;
   groupFeeds: Feed[];
   isCollapsed: boolean;
@@ -69,9 +71,7 @@ function formatLastChecked(feed: Feed, t: FeedGroupCardProps["t"]) {
 
 export function FeedGroupCard({
   group,
-  togglingFilterFeedIds,
   onOpenFilter,
-  onToggleFilter,
   reorder,
   groupFeeds,
   isCollapsed,
@@ -192,7 +192,10 @@ export function FeedGroupCard({
           />
         )}
         {!reorder && !isEditing && (
-          <GroupFilterControl group={group} className="mr-1" />
+          <>
+            <GroupWebhookMarker groupId={group.id} />
+            <GroupFilterControl group={group} className="mr-1" />
+          </>
         )}
         {!reorder && (
           <div className="flex items-center gap-1 max-md:gap-0">
@@ -339,11 +342,10 @@ export function FeedGroupCard({
                 </span>
                 {!reorder && (
                   <>
+                    <FeedWebhookMarker feedId={feed.id} />
                     <FeedFilterControl
                       feedId={feed.id}
-                      toggling={togglingFilterFeedIds.has(feed.id)}
                       onOpen={onOpenFilter}
-                      onToggle={onToggleFilter}
                     />
                     <WithTooltip
                       label={t("feeds.tooltip.editFeed")}

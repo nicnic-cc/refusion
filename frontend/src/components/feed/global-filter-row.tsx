@@ -1,20 +1,15 @@
 import { useState } from "react";
 import { Filter } from "lucide-react";
-import { toast } from "sonner";
 import { WithTooltip } from "@/components/common/with-tooltip";
+import { filterTooltipKey } from "@/components/feed/feed-filter-control";
 import { FilterDialog } from "@/components/feed/filter-dialog";
-import { Switch } from "@/components/ui/switch";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import {
-  useGlobalFilter,
-  useSetGlobalFilterEnabled,
-} from "@/queries/global-filter";
+import { useGlobalFilter } from "@/queries/global-filter";
 
 export function GlobalFilterRow() {
   const { t } = useI18n();
   const { filter } = useGlobalFilter();
-  const setEnabled = useSetGlobalFilterEnabled();
   const [open, setOpen] = useState(false);
   const dim = !filter || !filter.enabled;
 
@@ -30,9 +25,7 @@ export function GlobalFilterRow() {
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         <WithTooltip
-          label={t(
-            filter ? "globalFilter.tooltip.edit" : "globalFilter.tooltip.add",
-          )}
+          label={t(filterTooltipKey("globalFilter", filter))}
           render={
             <button
               type="button"
@@ -46,35 +39,7 @@ export function GlobalFilterRow() {
           }
         >
           <Filter className="h-3.5 w-3.5 shrink-0" />
-          {filter && (
-            <span className="hidden sm:inline">
-              {t("feedFilter.action.remove")}
-            </span>
-          )}
         </WithTooltip>
-        {filter && (
-          <WithTooltip
-            label={t(
-              filter.enabled
-                ? "feedFilter.tooltip.turnOff"
-                : "feedFilter.tooltip.turnOn",
-            )}
-            render={
-              <Switch
-                size="sm"
-                checked={filter.enabled}
-                disabled={setEnabled.isPending}
-                aria-label={t("feedFilter.enabled")}
-                onCheckedChange={(enabled) =>
-                  setEnabled.mutate(enabled, {
-                    onError: () =>
-                      toast.error(t("feedFilter.toast.toggleFailed")),
-                  })
-                }
-              />
-            }
-          />
-        )}
       </div>
       <FilterDialog
         target={{ kind: "global" }}

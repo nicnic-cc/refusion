@@ -1,48 +1,45 @@
 import { memo, useState } from "react";
 import { Eye, Filter, Folder, Globe } from "lucide-react";
-import { toast } from "sonner";
 import { WithTooltip } from "@/components/common/with-tooltip";
 import { FilterDialog } from "@/components/feed/filter-dialog";
-import { Switch } from "@/components/ui/switch";
 import type { FilterAction, Group } from "@/lib/api";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, type TranslationKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
   useFeedFilter,
   useFeedHiddenCounts,
   useGroupFilter,
-  useSetGroupFilterEnabled,
 } from "@/queries/feed-filters";
+
+// The tooltip is the only place the row says a filter is off, besides the
+// dimmed icon, because the switch itself lives in the dialog.
+export function filterTooltipKey(
+  scope: "feedFilter" | "groupFilter" | "globalFilter",
+  filter?: { enabled: boolean },
+): TranslationKey {
+  if (!filter) return `${scope}.tooltip.add`;
+  return filter.enabled ? `${scope}.tooltip.edit` : `${scope}.tooltip.editOff`;
+}
 
 interface FilterControlProps {
   filter?: { action: FilterAction; enabled: boolean };
   tooltip: string;
   ariaLabel: string;
-  toggling: boolean;
   onOpen: () => void;
-  onToggle: (enabled: boolean) => void;
   className?: string;
 }
 
-// The button and switch shared by feed rows and folder cards. It shows only
+// The button shared by feed rows and folder cards. It shows only
 // what is set here; what the filters hide is in FeedArticleCounts.
 function FilterControl({
   filter,
   tooltip,
   ariaLabel,
-  toggling,
   onOpen,
-  onToggle,
   className,
 }: FilterControlProps) {
-  const { t } = useI18n();
-  const label = filter
-    ? t(
-        filter.action === "remove"
-          ? "feedFilter.button.remove"
-          : "feedFilter.button.keep",
-      )
-    : null;
+  // No Remove or Keep label: the icon's strength says whether a filter is
+  // on, like the webhook icon beside it, and the dialog says what it does.
   const dim = !filter || !filter.enabled;
 
   return (
@@ -62,26 +59,7 @@ function FilterControl({
         }
       >
         <Filter className="h-3.5 w-3.5 shrink-0" />
-        {label && <span className="hidden sm:inline">{label}</span>}
       </WithTooltip>
-      {filter && (
-        <WithTooltip
-          label={t(
-            filter.enabled
-              ? "feedFilter.tooltip.turnOff"
-              : "feedFilter.tooltip.turnOn",
-          )}
-          render={
-            <Switch
-              size="sm"
-              checked={filter.enabled}
-              disabled={toggling}
-              aria-label={t("feedFilter.enabled")}
-              onCheckedChange={onToggle}
-            />
-          }
-        />
-      )}
     </div>
   );
 }
@@ -134,19 +112,15 @@ export const FeedArticleCounts = memo(function FeedArticleCounts({
 
 interface FeedFilterControlProps {
   feedId: number;
-  toggling: boolean;
   onOpen: (feedId: number) => void;
-  onToggle: (feedId: number, enabled: boolean) => void;
   className?: string;
 }
 
-// The page owns the dialog and the toggle mutation. Each row subscribes only
+// The page owns the dialog. Each row subscribes only
 // to its own filter and counts, so arriving data redraws rows, not the page.
 export const FeedFilterControl = memo(function FeedFilterControl({
   feedId,
-  toggling,
   onOpen,
-  onToggle,
   className,
 }: FeedFilterControlProps) {
   const { t } = useI18n();
@@ -155,17 +129,15 @@ export const FeedFilterControl = memo(function FeedFilterControl({
   return (
     <FilterControl
       filter={filter}
-      tooltip={t(filter ? "feedFilter.tooltip.edit" : "feedFilter.tooltip.add")}
+      tooltip={t(filterTooltipKey("feedFilter", filter))}
       ariaLabel={t("feedFilter.title")}
-      toggling={toggling}
       onOpen={() => onOpen(feedId)}
-      onToggle={(enabled) => onToggle(feedId, enabled)}
       className={className}
     />
   );
 });
 
-// A folder card owns its dialog and switch: there are few folders, so the
+// A folder card owns its dialog: there are few folders, so the
 // page needs no shared state for them. No count: the feed rows show theirs.
 export function GroupFilterControl({
   group,
@@ -176,25 +148,15 @@ export function GroupFilterControl({
 }) {
   const { t } = useI18n();
   const filter = useGroupFilter(group.id);
-  const setEnabled = useSetGroupFilterEnabled();
   const [open, setOpen] = useState(false);
 
   return (
     <>
       <FilterControl
         filter={filter}
-        tooltip={t(
-          filter ? "groupFilter.tooltip.edit" : "groupFilter.tooltip.add",
-        )}
+        tooltip={t(filterTooltipKey("groupFilter", filter))}
         ariaLabel={t("groupFilter.title")}
-        toggling={setEnabled.isPending}
         onOpen={() => setOpen(true)}
-        onToggle={(enabled) =>
-          setEnabled.mutate(
-            { groupId: group.id, enabled },
-            { onError: () => toast.error(t("feedFilter.toast.toggleFailed")) },
-          )
-        }
         className={className}
       />
       <FilterDialog

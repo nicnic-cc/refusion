@@ -26,6 +26,15 @@ operators it supports), `backend/internal/store/filter.go`, and in
   in a single-feed view lists them, dimmed, without changing any count.
   The toggle is not in the URL and turns off when the list closes or
   another view opens.
+- **The switch lives in the filter dialog, not on Manage feeds rows.**
+  Rows show state only: a dimmed icon and an "(off)" tooltip, with no
+  Remove or Keep label. In the dialog the switch is a field-shaped
+  `StatusSwitch` on the action tabs' row, the same control the webhook
+  editor puts on its Name row. It says its state and effect in words, and
+  is dashed when off. Save applies it, so Cancel undoes a flip. A new
+  filter starts on. Decided 2026-12-22. Rejected: the dialog header, the
+  footer beside Delete, a settings row of its own, and a switch that
+  applied at once beside a Save that didn't.
 - **The switch turns off the whole filter, not single conditions.** Off or
   delete clears the feed's flags, so articles come back with their
   read/unread state; on re-checks every article.
@@ -109,7 +118,7 @@ Decided 2026-10-25.
   folder, like the global preview. The feed preview does not apply the
   folder filter.
 - **No per-feed opt-out** from the folder filter.
-- **Manage feeds:** the folder card has its own filter button and switch
+- **Manage feeds:** the folder card has its own filter button
   (`GroupFilterControl` in `components/feed/feed-filter-control.tsx`).
   Moving a feed or deleting a folder calls `invalidateFilterViews`, or
   lists and counts would show the old folder's result until the next

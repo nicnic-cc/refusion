@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, X } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,15 +10,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { StatusSwitch } from "@/components/common/status-switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Checkbox,
+  ConditionEditor,
+  initialDraftRule,
+} from "@/components/feed/condition-editor";
 import {
   apiErrorMessage,
   feedFilterAPI,
@@ -29,27 +27,16 @@ import type {
   Feed,
   FeedFilter,
   FilterAction,
-  FilterJoin,
-  FilterOperator,
   FilterPreview,
-  FilterRule,
-  FilterTrigger,
   GlobalFilter,
   GlobalPreview,
   Group,
   GroupFilter,
 } from "@/lib/api";
 import {
-  OPERATORS,
-  OPERATOR_LABELS,
-  TRIGGERS,
-  TRIGGER_LABELS,
   buildRule,
   isConditionComplete,
-  isMediaTrigger,
   parseConditionError,
-  wholeWordsApplies,
-  type DraftCondition,
   type DraftRule,
 } from "@/lib/feed-filter";
 import { useI18n, type TranslationKey } from "@/lib/i18n";
@@ -83,39 +70,6 @@ interface PreviewState {
   key: string | null;
   data: FilterPreview | GlobalPreview | null;
   error: RowError | null;
-}
-
-let nextConditionKey = 0;
-
-function newCondition(): DraftCondition {
-  return {
-    key: ++nextConditionKey,
-    trigger: "title",
-    operator: "contains",
-    value: "",
-  };
-}
-
-function initialDraft(filter?: FilterRule): DraftRule {
-  if (!filter) {
-    return {
-      action: "remove",
-      join: "and",
-      wholeWords: false,
-      conditions: [newCondition()],
-    };
-  }
-  return {
-    action: filter.action,
-    join: filter.join,
-    wholeWords: filter.whole_words,
-    conditions: filter.conditions.map((c) => ({
-      ...newCondition(),
-      trigger: c.trigger,
-      operator: c.operator ?? "contains",
-      value: c.value ?? "",
-    })),
-  };
 }
 
 // What the dialog edits. The global filter is Remove only.
@@ -195,6 +149,9 @@ function FilterForm({
   const deleteGroup = useDeleteGroupFilter();
   const saveGlobal = useSaveGlobalFilter();
   const deleteGlobal = useDeleteGlobalFilter();
+  // Saved with the rule, like the webhook editor's switch, so Cancel also
+  // undoes a flip. A new filter starts on.
+  const [enabled, setEnabled] = useState(filter?.enabled ?? true);
   const kind = target.kind;
   const id = targetId(target);
   const saveMutation = { feed: saveFeed, group: saveGroup, global: saveGlobal }[
@@ -207,7 +164,7 @@ function FilterForm({
   }[kind];
   // Folder and global saves re-check many feeds, so the button says so.
   const slowSave = kind !== "feed";
-  const [draft, setDraft] = useState(() => initialDraft(filter));
+  const [draft, setDraft] = useState(() => initialDraftRule(filter, "remove"));
   const [saveError, setSaveError] = useState<RowError | null>(null);
   const [onlyHidden, setOnlyHidden] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -221,14 +178,6 @@ function FilterForm({
     setDraft(fn);
     setSaveError(null);
   };
-  const editCondition = (key: number, patch: Partial<DraftCondition>) =>
-    edit((d) => ({
-      ...d,
-      conditions: d.conditions.map((c) =>
-        c.key === key ? { ...c, ...patch } : c,
-      ),
-    }));
-
   const ready = draft.conditions.every(isConditionComplete);
   const rule = useMemo(() => buildRule(draft), [draft]);
   const ruleKey = JSON.stringify(rule);
@@ -279,8 +228,7 @@ function FilterForm({
 
   const handleSave = async () => {
     try {
-      // Saving keeps the row's on/off state; only the switch changes it.
-      const body = { ...rule, enabled: filter?.enabled ?? true };
+      const body = { ...rule, enabled };
       if (target.kind === "feed") {
         await saveFeed.mutateAsync({ feedId: target.feed.id, rule: body });
         toast.success(t("feedFilter.toast.saved"));
@@ -322,18 +270,6 @@ function FilterForm({
   };
 
   const busy = saveMutation.isPending || deleteMutation.isPending;
-  const joinItems = [
-    { value: "and", label: t("feedFilter.join.and") },
-    { value: "or", label: t("feedFilter.join.or") },
-  ];
-  const triggerItems = TRIGGERS.map((v) => ({
-    value: v,
-    label: t(TRIGGER_LABELS[v]),
-  }));
-  const operatorItems = OPERATORS.map((v) => ({
-    value: v,
-    label: t(OPERATOR_LABELS[v]),
-  }));
   const shownItems = (preview.data?.items ?? []).filter(
     (item) => !onlyHidden || item.hidden,
   );
@@ -341,168 +277,43 @@ function FilterForm({
   return (
     <>
       <div className="space-y-5 overflow-y-auto p-5">
-        {kind !== "global" && (
-          <Tabs
-            value={draft.action}
-            onValueChange={(v) =>
-              edit((d) => ({ ...d, action: v as FilterAction }))
-            }
-          >
-            <TabsList>
-              <TabsTrigger value="remove">
-                {t("feedFilter.action.remove")}
-              </TabsTrigger>
-              <TabsTrigger value="keep">
-                {t("feedFilter.action.keep")}
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        )}
-
-        <div className="space-y-3">
-          {draft.conditions.map((c, i) => {
-            const media = isMediaTrigger(c.trigger);
-            const error = rowError(i);
-            return (
-              <div key={c.key} className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="w-16 shrink-0 text-sm text-muted-foreground">
-                    {i === 0 && t("feedFilter.if")}
-                    {i === 1 && (
-                      <Select
-                        items={joinItems}
-                        value={draft.join}
-                        onValueChange={(v) =>
-                          v &&
-                          edit((d) => ({ ...d, join: v as FilterJoin }))
-                        }
-                      >
-                        <SelectTrigger
-                          size="sm"
-                          aria-label={t("feedFilter.field.join")}
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {joinItems.map((o) => (
-                            <SelectItem key={o.value} value={o.value}>
-                              {o.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                    {i > 1 && joinItems.find((o) => o.value === draft.join)?.label}
-                  </div>
-                  <Select
-                    items={triggerItems}
-                    value={c.trigger}
-                    onValueChange={(v) =>
-                      v && editCondition(c.key, { trigger: v as FilterTrigger })
-                    }
-                  >
-                    <SelectTrigger aria-label={t("feedFilter.field.trigger")}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {triggerItems.map((o) => (
-                        <SelectItem key={o.value} value={o.value}>
-                          {o.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {!media && (
-                    <>
-                      <Select
-                        items={operatorItems}
-                        value={c.operator}
-                        onValueChange={(v) =>
-                          v &&
-                          editCondition(c.key, {
-                            operator: v as FilterOperator,
-                          })
-                        }
-                      >
-                        <SelectTrigger
-                          aria-label={t("feedFilter.field.operator")}
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {operatorItems.map((o) => (
-                            <SelectItem key={o.value} value={o.value}>
-                              {o.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <Input
-                        value={c.value}
-                        onChange={(e) =>
-                          editCondition(c.key, { value: e.target.value })
-                        }
-                        aria-label={t("feedFilter.field.value")}
-                        aria-invalid={error !== null}
-                        className="h-9 min-w-32 flex-1"
-                        autoComplete="off"
-                        spellCheck={false}
-                      />
-                    </>
-                  )}
-                  {i > 0 ? (
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="ml-auto"
-                      aria-label={t("feedFilter.removeCondition")}
-                      onClick={() =>
-                        edit((d) => ({
-                          ...d,
-                          conditions: d.conditions.filter(
-                            (x) => x.key !== c.key,
-                          ),
-                        }))
-                      }
-                    >
-                      <X className="text-muted-foreground" />
-                    </Button>
-                  ) : (
-                    <span className="ml-auto size-8 max-md:size-11" />
-                  )}
-                </div>
-                {error && (
-                  <p className="pl-[72px] text-xs text-destructive">{error}</p>
-                )}
-              </div>
-            );
-          })}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() =>
-              edit((d) => ({
-                ...d,
-                conditions: [...d.conditions, newCondition()],
-              }))
-            }
-          >
-            <Plus />
-            {t("feedFilter.addCondition")}
-          </Button>
-        </div>
-
-        <div className="space-y-2">
-          <Checkbox
-            checked={draft.wholeWords}
-            disabled={!wholeWordsApplies(draft.conditions)}
-            onChange={(wholeWords) => edit((d) => ({ ...d, wholeWords }))}
-            label={t("feedFilter.wholeWords")}
+        {/* The switch shares the first row with the action tabs, as it
+            shares the Name row in the webhook editor. Save applies it, so
+            Cancel also undoes a flip. Its hint follows the action. */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {kind !== "global" && (
+            <Tabs
+              value={draft.action}
+              onValueChange={(v) =>
+                edit((d) => ({ ...d, action: v as FilterAction }))
+              }
+            >
+              <TabsList>
+                <TabsTrigger value="remove">
+                  {t("feedFilter.action.remove")}
+                </TabsTrigger>
+                <TabsTrigger value="keep">
+                  {t("feedFilter.action.keep")}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+          <StatusSwitch
+            checked={enabled}
+            onCheckedChange={setEnabled}
+            ariaLabel={t("feedFilter.enabled")}
+            onText={t("common.on")}
+            offText={t("common.off")}
+            onHint={t(
+              draft.action === "keep"
+                ? "feedFilter.status.keepHint"
+                : "feedFilter.status.removeHint",
+            )}
+            offHint={t("feedFilter.status.offHint")}
           />
-          <p className="text-xs text-muted-foreground">
-            {t("feedFilter.caseNote")}
-          </p>
         </div>
+
+        <ConditionEditor draft={draft} onEdit={edit} rowError={rowError} />
 
         {formErrors.map((message) => (
           <p key={message} className="text-xs text-destructive">
@@ -652,36 +463,5 @@ function FilterForm({
         </DialogContent>
       </Dialog>
     </>
-  );
-}
-
-// No ui/checkbox in the shadcn set; a native input keeps keyboard and a11y.
-function Checkbox({
-  checked,
-  disabled,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (checked: boolean) => void;
-  label: string;
-}) {
-  return (
-    <label
-      className={cn(
-        "flex w-fit items-center gap-2 text-[13px] max-md:min-h-11",
-        disabled && "cursor-not-allowed opacity-50",
-      )}
-    >
-      <input
-        type="checkbox"
-        className="size-4 accent-primary"
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      {label}
-    </label>
   );
 }
