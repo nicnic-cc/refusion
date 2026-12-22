@@ -4,7 +4,7 @@ import { useSearch } from "@tanstack/react-router";
 import { Circle, Star, ExternalLink } from "lucide-react";
 import { TooltipButton } from "@/components/common/tooltip-button";
 import { useI18n } from "@/lib/i18n";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatListDate } from "@/lib/utils";
 import type { Item } from "@/lib/api";
 import { FeedFavicon } from "@/components/feed/feed-favicon";
 import { articleOpenLink } from "@/lib/article-link";
@@ -14,9 +14,11 @@ import { useNavHighlightStore } from "@/store/nav-highlight";
 import { FilteredTag } from "./filtered-tag";
 
 // Actions sit in the meta row: the unread dot shows at full strength, the read
-// circle dimmed; the others appear on hover/focus and keep their space so the date doesn't shift.
+// circle dimmed. Star and open-link appear on hover/focus in the date's cell,
+// so the date is hidden then and the row never changes width.
 const rowAction = "opacity-60 group-hover:opacity-100 group-focus-within:opacity-100";
 const hoverAction = "invisible group-hover:visible group-focus-within:visible";
+const hoverSwap = "group-hover:invisible group-focus-within:invisible";
 const mutedIcon = "text-muted-foreground group-hover/button:text-foreground";
 
 const stopPropagation = (e: React.MouseEvent) => e.stopPropagation();
@@ -61,7 +63,7 @@ const StarToggle = memo(function StarToggle({
       size="icon-xs"
       label={isStarred ? t("article.action.unstar") : t("article.action.star")}
       onClick={onClick}
-      className={cn(hoverAction, "max-md:[@media(hover:none)]:hidden")}
+      className="max-md:[@media(hover:none)]:hidden"
     >
       <Star
         className={isStarred ? "fill-amber-500 text-amber-500" : mutedIcon}
@@ -80,7 +82,7 @@ const OpenLink = memo(function OpenLink({ href }: { href: string | undefined }) 
       href={href}
       disabled={!href}
       onClick={stopPropagation}
-      className={cn(hoverAction, "max-md:[@media(hover:none)]:hidden")}
+      className="max-md:[@media(hover:none)]:hidden"
     >
       <ExternalLink className={mutedIcon} />
     </TooltipButton>
@@ -170,21 +172,49 @@ export const ArticleItem = memo(function ArticleItem({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-center gap-2 text-xs">
           <FeedFavicon src={feedFaviconUrl} className="h-3.5 w-3.5 rounded-sm" />
-          <span className="min-w-0 flex-1 truncate font-medium text-muted-foreground">
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate font-medium",
+              article.unread ? "text-foreground/80" : "text-muted-foreground",
+            )}
+          >
             {feedName}
           </span>
           {article.filtered && <FilteredTag article={article} />}
-          <span className="shrink-0 text-muted-foreground">
-            {formatDate(article.pub_date)}
-          </span>
+          {isStarred && (
+            <Star
+              aria-hidden
+              className={cn("size-3 shrink-0 fill-amber-500 text-amber-500", hoverSwap)}
+            />
+          )}
+          {/* Date and hover actions share one cell, so the actions take no row width at rest. */}
+          <div className="-my-1 grid shrink-0 items-center justify-items-end">
+            <span
+              className={cn(
+                "col-start-1 row-start-1 text-muted-foreground tabular-nums",
+                hoverSwap,
+              )}
+            >
+              {formatListDate(article.pub_date)}
+            </span>
+            {/* transition-all on the buttons would fade `visibility` too, leaving the icons
+                over the returning date; -mr-1.5 lines the last glyph up with the date's right edge. */}
+            <div
+              className={cn(
+                "col-start-1 row-start-1 -mr-1.5 flex [&_a]:transition-none [&_button]:transition-none",
+                hoverAction,
+              )}
+            >
+              <StarToggle isStarred={isStarred} onClick={handleToggleStar} />
+              <OpenLink href={safeArticleLink ?? undefined} />
+            </div>
+          </div>
           <div className="-my-1 flex shrink-0 items-center max-md:-my-2.5">
             <ReadToggle
               unread={article.unread}
               canToggleRead={canToggleRead}
               onClick={handleToggleRead}
             />
-            <StarToggle isStarred={isStarred} onClick={handleToggleStar} />
-            <OpenLink href={safeArticleLink ?? undefined} />
           </div>
         </div>
         <h3

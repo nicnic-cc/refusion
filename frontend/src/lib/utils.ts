@@ -47,3 +47,17 @@ export function formatDate(timestamp: number): string {
 
   return date.toLocaleDateString(locale);
 }
+
+// The list row shares its width with the feed name people scan by, so days
+// other than today drop the time there. The article view keeps formatDate.
+export function formatListDate(timestamp: number): string {
+  if (getDateFormat() !== "absolute") return formatDate(timestamp);
+  const date = unixToDate(timestamp);
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) return formatDate(timestamp);
+  return new Intl.DateTimeFormat(getPreferredLocale(), {
+    month: "short",
+    day: "numeric",
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  }).format(date);
+}

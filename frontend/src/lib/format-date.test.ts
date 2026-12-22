@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePreferencesStore } from "@/store/preferences";
-import { absoluteDateOptions, formatDate } from "./utils";
+import { absoluteDateOptions, formatDate, formatListDate } from "./utils";
 
 const now = new Date(2026, 9, 9, 15, 0, 0);
 const unix = (d: Date) => Math.floor(d.getTime() / 1000);
@@ -42,6 +42,18 @@ describe("formatDate absolute mode", () => {
     const out = formatDate(unix(d));
     expect(out).toBe(expected(d));
     expect(out).toMatch(/2025/);
+  });
+});
+
+describe("formatListDate absolute mode", () => {
+  beforeEach(() => usePreferencesStore.getState().setDateFormat("absolute"));
+
+  it.each([
+    ["today keeps the time", new Date(2026, 9, 9, 8, 32), "8:32 AM"],
+    ["earlier this year drops the time", new Date(2026, 2, 6, 14, 32), "Mar 6"],
+    ["earlier years add the year", new Date(2025, 9, 6, 14, 32), "Oct 6, 2025"],
+  ])("%s", (_name, d, want) => {
+    expect(formatListDate(unix(d))).toBe(want);
   });
 });
 
