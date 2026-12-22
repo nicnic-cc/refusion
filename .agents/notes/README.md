@@ -47,5 +47,8 @@ checks in [`dev.md`](../dev.md).
   fields, `h-dvh`, no support under 360 px) and what was left out
 - `reading-speed.md` (fork): why the reading loop (j/k, feed switch,
   mark read, startup) is built for speed, with the measured numbers
+- `webhooks.md` (fork): webhooks for new articles: template escaping,
+  sending and retries, dispatch from the puller, the API's secret rules,
+  named secrets and the editor
 - `old-database-schema.md`: legacy pre-migrations schema snapshot, kept
   for migration work only

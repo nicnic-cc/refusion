@@ -410,3 +410,129 @@ export interface AuthMethodsResponse {
 export interface OIDCLoginResponse {
   auth_url: string;
 }
+
+// Webhooks (fork). Saved header values, secret values and the signing
+// secret never come back: responses only mark them as set.
+export type WebhookMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+// Exactly one of the two ids is set.
+export interface WebhookScope {
+  group_id?: number;
+  feed_id?: number;
+}
+
+// status_code is 0 when no response came back (network error, timeout).
+export interface WebhookResult {
+  status_code: number;
+  error: string;
+  at: number;
+  duration_ms: number;
+}
+
+export interface WebhookHeaderView {
+  name: string;
+  value_set: boolean;
+}
+
+export interface Webhook {
+  id: number;
+  name: string;
+  enabled: boolean;
+  method: WebhookMethod;
+  url: string;
+  content_type: string;
+  headers: WebhookHeaderView[];
+  body: string;
+  // Names of the secrets that hold a saved value.
+  secrets_set: string[];
+  signing_secret_set: boolean;
+  // null sends every new article in scope.
+  conditions: FilterRule | null;
+  scope_all: boolean;
+  scopes: WebhookScope[];
+  // null until the first send ends.
+  last_result: WebhookResult | null;
+  created_at: number;
+  updated_at: number;
+}
+
+// null keeps the saved value of the same header; a header left out of the
+// list is removed.
+export interface WebhookHeaderDraft {
+  name: string;
+  value: string | null;
+}
+
+// Body of create, update, preview and test. `id` names the saved webhook
+// whose secrets fill the null values (preview and test of an edited webhook,
+// create for a duplicate); update takes it from the path. In secrets null
+// keeps the saved value, a missing name removes it, and "" is refused on
+// save. Templates read
+// each one as `.secrets.<name>`.
+// signing_secret: null or absent keeps, "" removes. enabled: absent keeps
+// the saved value, or true on create.
+export interface WebhookDraft {
+  id?: number;
+  name: string;
+  enabled?: boolean;
+  method: WebhookMethod;
+  url: string;
+  content_type: string;
+  headers: WebhookHeaderDraft[];
+  body: string;
+  secrets: Record<string, string | null>;
+  signing_secret?: string | null;
+  // null or an empty condition list sends every new article in scope.
+  conditions: FilterRule | null;
+  scope_all: boolean;
+  scopes: WebhookScope[];
+}
+
+export interface WebhookTemplateError {
+  part: "url" | "header" | "body";
+  // Set when part is "header".
+  header?: string;
+  message: string;
+}
+
+export interface WebhookPreviewItem {
+  id: number;
+  title: string;
+  feed_id: number;
+  feed_name: string;
+}
+
+// Secret values are shown as "••••••".
+export interface WebhookRenderedRequest {
+  method: string;
+  url: string;
+  headers: Array<{ name: string; value: string }>;
+  content_type: string;
+  body: string;
+}
+
+// item is null when the scope has no article (rendered with empty article
+// values); request is null when errors is not empty.
+// A key templates can read, such as ".item.title", with its value for the
+// preview article. Secret values are "••••••".
+export interface WebhookTemplateValue {
+  key: string;
+  value: string;
+}
+
+// values is sent even when errors is not empty.
+export interface WebhookPreview {
+  item: WebhookPreviewItem | null;
+  request: WebhookRenderedRequest | null;
+  errors: WebhookTemplateError[];
+  values: WebhookTemplateValue[];
+}
+
+// status_code is 0 and error set when no response came back.
+export interface WebhookTestResult {
+  status_code: number;
+  duration_ms: number;
+  // Start of the response body, at most 500 characters.
+  response: string;
+  error: string;
+}
