@@ -10,14 +10,24 @@ import (
 	"github.com/0x2E/fusion/internal/pullpolicy"
 )
 
-// feedSelectColumns is the shared feed + fetch-state projection used by every
-// feed read. ListFeeds appends the two item-count aggregates on top of it.
 const feedSelectColumns = `f.id, f.group_id, f.name, f.link, f.site_url,
 	       f.suspended, f.proxy, f.refresh_interval_seconds, f.default_view, f.open_permalink, f.created_at, f.updated_at,
 	       COALESCE(fs.etag, ''), COALESCE(fs.last_modified, ''), COALESCE(fs.cache_control, ''),
 	       COALESCE(fs.expires_at, 0), COALESCE(fs.last_checked_at, 0), COALESCE(fs.next_check_at, 0),
 	       COALESCE(fs.last_http_status, 0), COALESCE(fs.retry_after_until, 0), COALESCE(fs.last_success_at, 0),
 	       COALESCE(fs.last_error_at, 0), COALESCE(fs.last_error, ''), COALESCE(fs.consecutive_failures, 0)`
+
+// List and detail must count the same visible items, even when a feed has no items.
+const feedCountColumns = `COALESCE(SUM(CASE WHEN i.unread = 1 THEN 1 ELSE 0 END), 0) AS unread_count,
+	       COALESCE(COUNT(i.id), 0) AS item_count`
+
+const feedCountJoin = `LEFT JOIN items i ON i.feed_id = f.id AND i.filtered = 0`
+
+const feedGroupByColumns = `f.id, f.group_id, f.name, f.link, f.site_url,
+	         f.suspended, f.proxy, f.refresh_interval_seconds, f.default_view, f.open_permalink, f.created_at, f.updated_at,
+	         fs.etag, fs.last_modified, fs.cache_control, fs.expires_at, fs.last_checked_at,
+	         fs.next_check_at, fs.last_http_status, fs.retry_after_until, fs.last_success_at,
+	         fs.last_error_at, fs.last_error, fs.consecutive_failures`
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -72,16 +82,11 @@ func scanFeed(row rowScanner, withCounts bool) (*model.Feed, error) {
 func (s *Store) ListFeeds() ([]*model.Feed, error) {
 	rows, err := s.db.Query(`
 		SELECT ` + feedSelectColumns + `,
-		       COALESCE(SUM(CASE WHEN i.unread = 1 THEN 1 ELSE 0 END), 0) AS unread_count,
-		       COALESCE(COUNT(i.id), 0) AS item_count
+		       ` + feedCountColumns + `
 		FROM feeds f
 		LEFT JOIN feed_fetch_state fs ON fs.feed_id = f.id
-		LEFT JOIN items i ON i.feed_id = f.id AND i.filtered = 0
-		GROUP BY f.id, f.group_id, f.name, f.link, f.site_url,
-		         f.suspended, f.proxy, f.refresh_interval_seconds, f.default_view, f.open_permalink, f.created_at, f.updated_at,
-		         fs.etag, fs.last_modified, fs.cache_control, fs.expires_at, fs.last_checked_at,
-		         fs.next_check_at, fs.last_http_status, fs.retry_after_until, fs.last_success_at,
-		         fs.last_error_at, fs.last_error, fs.consecutive_failures
+		` + feedCountJoin + `
+		GROUP BY ` + feedGroupByColumns + `
 		ORDER BY f.position, f.id
 	`)
 	if err != nil {
@@ -101,13 +106,18 @@ func (s *Store) ListFeeds() ([]*model.Feed, error) {
 }
 
 func (s *Store) GetFeed(id int64) (*model.Feed, error) {
+	// The GROUP BY keeps a missing feed at zero rows: without it the aggregate
+	// returns one all-NULL row whose scan error would mask ErrNotFound.
 	row := s.db.QueryRow(`
-		SELECT `+feedSelectColumns+`
+		SELECT `+feedSelectColumns+`,
+		       `+feedCountColumns+`
 		FROM feeds f
 		LEFT JOIN feed_fetch_state fs ON fs.feed_id = f.id
+		`+feedCountJoin+`
 		WHERE f.id = :id
+		GROUP BY `+feedGroupByColumns+`
 	`, sql.Named("id", id))
-	f, err := scanFeed(row, false)
+	f, err := scanFeed(row, true)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("%w: feed", ErrNotFound)
