@@ -157,6 +157,9 @@ func newWebhookView(w *model.Webhook) webhookView {
 type resolvedWebhook struct {
 	input       model.WebhookInput
 	keptHeaders map[int]bool
+	// fromSaved is set when the draft named a saved webhook, so its kept
+	// secrets are filled in.
+	fromSaved bool
 }
 
 func resolveWebhook(req webhookRequest, saved *model.Webhook) resolvedWebhook {
@@ -440,7 +443,9 @@ func (h *Handler) bindWebhookDraft(c *gin.Context, savedID *int64) (resolvedWebh
 			return resolvedWebhook{}, false
 		}
 	}
-	return resolveWebhook(req, saved), true
+	draft := resolveWebhook(req, saved)
+	draft.fromSaved = saved != nil
+	return draft, true
 }
 
 func (h *Handler) createWebhook(c *gin.Context) {
@@ -622,6 +627,12 @@ func (h *Handler) renderWebhookDraft(in model.WebhookInput) (webhook.Request, *w
 func (h *Handler) previewWebhook(c *gin.Context) {
 	draft, ok := h.bindWebhookDraft(c, nil)
 	if !ok {
+		return
+	}
+	// The caller writes the template, so {{truncate 8 .secrets.token}} would
+	// read a saved token piece by piece past the masker. A draft without an
+	// id reads nothing saved, so the new-webhook preview stays open.
+	if draft.fromSaved && h.refuseAnonymousWebhookChange(c) {
 		return
 	}
 	newest, err := h.newestWebhookItem(draft.input)

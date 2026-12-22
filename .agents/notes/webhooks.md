@@ -122,6 +122,11 @@ Code: `backend/internal/handler/webhook.go`.
   update, enable and test answer 403 there, unless
   `FUSION_ALLOW_PRIVATE_WEBHOOKS` is true. List, get, disable and delete
   stay open, so a webhook can always be stopped.
+- 2026-12-22 (agent): preview answers 403 there too when the draft names a
+  saved webhook. The caller writes the template, so `truncate` or `slice`
+  would read a saved token piece by piece past the masker, which only knows
+  whole values. A draft without an id reads nothing saved and stays open,
+  so a new webhook can still be previewed.
 - The handler gets the dispatcher and sender through `SetWebhooks`, kept in
   a map in the fork file, so upstream's `Handler` and `New` stay untouched.
 
