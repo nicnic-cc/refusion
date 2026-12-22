@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"testing"
 
 	"github.com/0x2E/fusion/internal/model"
@@ -425,6 +426,61 @@ func TestBookmarkExists(t *testing.T) {
 
 	if exists {
 		t.Error("expected bookmark not to exist")
+	}
+}
+
+func TestBookmarkMigrationPreservesForkSnapshots(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "upgrade.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := &Store{db: db}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := before.createMigrationsTable(); err != nil {
+		t.Fatal(err)
+	}
+	// Mark 012 as applied until the fixture has every other fork migration.
+	if _, err := db.Exec("INSERT INTO schema_migrations (version) VALUES (12)"); err != nil {
+		t.Fatal(err)
+	}
+	if err := before.migrate(); err != nil {
+		t.Fatal(err)
+	}
+	feed := mustCreateFeed(t, before, 1, "Feed", "https://example.com/feed.xml", "", "")
+	item := mustCreateItem(t, before, feed.ID, "one", "Saved", "", "Original content", 100)
+	orphan := mustCreateBookmark(t, before, nil, nil, "https://example.com/old", "Orphan", "Saved copy", 95, "Old feed")
+	if _, err := db.Exec(`
+		INSERT INTO bookmarks (item_id, feed_id, link, title, content, created_at)
+		VALUES (:item, :feed, '', 'Saved', 'Original content', 123)
+	`, sql.Named("item", item.ID), sql.Named("feed", feed.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("DELETE FROM schema_migrations WHERE version = 12"); err != nil {
+		t.Fatal(err)
+	}
+	closeStore(t, before)
+
+	after, err := New(path)
+	if err != nil {
+		t.Fatalf("reopen for migration: %v", err)
+	}
+	defer closeStore(t, after)
+	saved, err := after.FindBookmarkForItem(&item.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.FeedID == nil || *saved.FeedID != feed.ID || saved.Content != "Original content" || saved.CreatedAt != 123 || saved.Link != "" {
+		t.Fatalf("migration changed existing snapshot: %+v", saved)
+	}
+	got, err := after.GetBookmark(orphan.ID)
+	if err != nil || got.ItemID != nil || got.FeedID != nil || got.Content != orphan.Content || got.Link != orphan.Link {
+		t.Fatalf("migration changed orphan snapshot: %+v, %v", got, err)
+	}
+	other := mustCreateItem(t, after, feed.ID, "two", "Other", "", "Other content", 101)
+	created := mustCreateBookmark(t, after, &other.ID, &feed.ID, other.Link, other.Title, other.Content, other.PubDate, feed.Name)
+	if created.ID == saved.ID {
+		t.Fatal("two linkless items shared a bookmark")
 	}
 }
 

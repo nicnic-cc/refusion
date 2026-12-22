@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useI18n } from "@/lib/i18n";
+import { isGroupNameConflict } from "@/lib/api-errors";
 import { useUIStore } from "@/store";
 import { useCreateGroup } from "@/queries/groups";
 import { apiErrorMessage } from "@/lib/api";
@@ -39,7 +40,11 @@ export function AddGroupDialog() {
       handleClose();
       toast.success(t("group.toast.created"));
     } catch (error) {
-      toast.error(apiErrorMessage(error, t("group.toast.createFailed")));
+      toast.error(
+        isGroupNameConflict(error)
+          ? t("group.toast.nameExists")
+          : apiErrorMessage(error, t("group.toast.createFailed")),
+      );
     }
   };
 

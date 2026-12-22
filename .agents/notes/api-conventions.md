@@ -80,13 +80,14 @@ disagree, the code wins — fix the page.
 
 Handlers report failures as `{"error": "<message>"}`:
 
-- `400` — invalid input (message varies)
+- `400` — invalid input, including a duplicate group name or feed link. The
+  duplicate-field message lets the frontend choose a localized toast.
 - `401` — `"unauthorized"`
 - `403` — webhook create, update, enable and test in anonymous mode, unless
   `FUSION_ALLOW_PRIVATE_WEBHOOKS` is true (see [webhooks.md](webhooks.md))
 - `404` — `"<resource> not found"`
-- `409` — duplicate group name, feed link or bookmark (readable message,
-  from `store.ErrConflict` via `storeClientError`)
+- `409` — a submitted bookmark snapshot has a duplicate link. Starring by item
+  ID returns the existing snapshot instead.
 - `429` — `"too many login attempts"` (plus `Retry-After`)
 - `500` — `"internal server error"` (details are logged server-side only)
 - `502` — `"failed to fetch full content"`: the item's original page could not

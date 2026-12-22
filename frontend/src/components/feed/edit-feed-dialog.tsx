@@ -32,6 +32,7 @@ import {
 } from "@/lib/api";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
+import { isFeedLinkConflict } from "@/lib/api-errors";
 import {
   DEFAULT_PULL_INTERVAL,
   FALLBACK_REFRESH_INTERVALS,
@@ -183,7 +184,11 @@ export function EditFeedDialog() {
       toast.success(t("feed.toast.updated"));
       handleClose();
     } catch (error) {
-      toast.error(apiErrorMessage(error, t("feed.toast.updateFailed")));
+      toast.error(
+        isFeedLinkConflict(error)
+          ? t("feed.toast.linkExists")
+          : apiErrorMessage(error, t("feed.toast.updateFailed")),
+      );
     } finally {
       setIsSubmitting(false);
     }

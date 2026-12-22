@@ -62,9 +62,11 @@ here, it duplicates the migrations and rots.
 - `items_fts` — FTS5 index of title and tag-stripped `content`, over external
   content (`content='items'`, no second copy). Triggers keep it in sync, and
   only title/content edits re-index, so marking read doesn't (migration 901).
-- `bookmarks` — content snapshots; `link` unique; `item_id` and `feed_id`
-  are nullable soft associations, so snapshots survive source deletions
-  (see migrations 001 and 003 for the rationale).
+- `bookmarks` — content snapshots that survive source deletions. A shared
+  nonempty link identifies one snapshot across feeds. A linkless article uses
+  its item ID because SQLite treats each `NULL` link as distinct.
+- Migration 012 rebuilds bookmarks. Restore a backup if you need to roll
+  back to a build that expects a non-null link.
 - `settings` — single row (`id = 1`); nullable preference columns where
   `NULL` means "never explicitly chosen"; validation lives in the handler,
   not SQL `CHECK`s (rationale in migration 004).

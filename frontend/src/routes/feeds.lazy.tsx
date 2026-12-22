@@ -35,6 +35,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { ScrollBox } from "@/components/scroll-box";
 import { apiErrorMessage, feedAPI, groupAPI } from "@/lib/api";
+import { isGroupNameConflict } from "@/lib/api-errors";
 import type { Feed, Group } from "@/lib/api";
 import { generateOPML, downloadFile } from "@/lib/opml";
 import { DEFAULT_GROUP_ID } from "@/lib/groups";
@@ -201,7 +202,11 @@ function FeedsPage() {
       await updateGroupMutation.mutateAsync({ id: group.id, name });
       toast.success(t("feeds.toast.renamed"));
     } catch (error) {
-      toast.error(apiErrorMessage(error, t("feeds.toast.renameFailed")));
+      toast.error(
+        isGroupNameConflict(error)
+          ? t("group.toast.nameExists")
+          : apiErrorMessage(error, t("feeds.toast.renameFailed")),
+      );
     }
   };
 

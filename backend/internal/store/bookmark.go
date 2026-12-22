@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/0x2E/fusion/internal/model"
 )
@@ -22,10 +23,25 @@ type ListBookmarksParams struct {
 	BeforeID        *int64
 }
 
+const bookmarkSelectColumns = `b.id, b.item_id, COALESCE(b.link, '') AS link,
+	b.title, b.content, b.pub_date, b.feed_name, b.feed_id, b.created_at,
+	COALESCE(i.unread, 0) AS unread, i.permalink`
+
+func scanBookmark(row rowScanner) (*model.Bookmark, error) {
+	b := &model.Bookmark{}
+	var unread int
+	var permalink sql.NullString
+	if err := row.Scan(&b.ID, &b.ItemID, &b.Link, &b.Title, &b.Content, &b.PubDate, &b.FeedName, &b.FeedID, &b.CreatedAt, &unread, &permalink); err != nil {
+		return nil, err
+	}
+	b.Unread = intToBool(unread)
+	b.Permalink = nullStringPtr(permalink)
+	return b, nil
+}
+
 func (s *Store) ListBookmarks(params ListBookmarksParams) ([]*model.Bookmark, error) {
 	query := `
-		SELECT b.id, b.item_id, b.link, b.title, b.content, b.pub_date, b.feed_name, b.feed_id, b.created_at,
-		       COALESCE(i.unread, 0) AS unread, i.permalink
+		SELECT ` + bookmarkSelectColumns + `
 		FROM bookmarks b
 	`
 	args := []any{}
@@ -71,54 +87,89 @@ func (s *Store) ListBookmarks(params ListBookmarksParams) ([]*model.Bookmark, er
 
 	bookmarks := []*model.Bookmark{}
 	for rows.Next() {
-		b := &model.Bookmark{}
-		var unread int
-		var permalink sql.NullString
-		if err := rows.Scan(&b.ID, &b.ItemID, &b.Link, &b.Title, &b.Content, &b.PubDate, &b.FeedName, &b.FeedID, &b.CreatedAt, &unread, &permalink); err != nil {
+		b, err := scanBookmark(rows)
+		if err != nil {
 			return nil, err
 		}
-		b.Unread = intToBool(unread)
-		b.Permalink = nullStringPtr(permalink)
 		bookmarks = append(bookmarks, b)
 	}
 	return bookmarks, rows.Err()
 }
 
 func (s *Store) GetBookmark(id int64) (*model.Bookmark, error) {
-	b := &model.Bookmark{}
-	var unread int
-	var permalink sql.NullString
-	err := s.db.QueryRow(`
-		SELECT b.id, b.item_id, b.link, b.title, b.content, b.pub_date, b.feed_name, b.feed_id, b.created_at,
-		       COALESCE(i.unread, 0) AS unread, i.permalink
+	b, err := scanBookmark(s.db.QueryRow(`
+		SELECT `+bookmarkSelectColumns+`
 		FROM bookmarks b
 		LEFT JOIN items i ON i.id = b.item_id
 		WHERE b.id = :id
-	`, sql.Named("id", id)).Scan(&b.ID, &b.ItemID, &b.Link, &b.Title, &b.Content, &b.PubDate, &b.FeedName, &b.FeedID, &b.CreatedAt, &unread, &permalink)
+	`, sql.Named("id", id)))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("%w: bookmark", ErrNotFound)
 		}
 		return nil, fmt.Errorf("get bookmark: %w", err)
 	}
-	b.Unread = intToBool(unread)
-	b.Permalink = nullStringPtr(permalink)
 	return b, nil
 }
 
-// CreateBookmark saves a snapshot of content. itemID/feedID may be nil if the
-// original item/feed is gone, in which case the bookmark preserves the content.
+// FindBookmarkForItem looks up the bookmark that represents an item under the
+// bookmark identity rule: a matching item_id, or an equal non-empty link. A
+// nil itemID searches by link only, and an empty link never matches by link.
+func (s *Store) FindBookmarkForItem(itemID *int64, link string) (*model.Bookmark, error) {
+	if itemID == nil && link == "" {
+		return nil, fmt.Errorf("%w: bookmark", ErrNotFound)
+	}
+
+	clauses := []string{}
+	args := []any{}
+	if itemID != nil {
+		clauses = append(clauses, "b.item_id = :item_id")
+		args = append(args, sql.Named("item_id", *itemID))
+	}
+	if link != "" {
+		clauses = append(clauses, "b.link = :link")
+		args = append(args, sql.Named("link", link))
+	}
+
+	b, err := scanBookmark(s.db.QueryRow(`
+		SELECT `+bookmarkSelectColumns+`
+		FROM bookmarks b
+		LEFT JOIN items i ON i.id = b.item_id
+		WHERE `+strings.Join(clauses, " OR ")+`
+		ORDER BY b.id
+		LIMIT 1
+	`, args...))
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("%w: bookmark", ErrNotFound)
+		}
+		return nil, fmt.Errorf("find bookmark: %w", err)
+	}
+	return b, nil
+}
+
+// CreateBookmark keeps linkless articles distinct while repeated saves of the
+// same item remain idempotent.
 func (s *Store) CreateBookmark(itemID *int64, feedID *int64, link, title, content string, pubDate int64, feedName string) (*model.Bookmark, error) {
 	result, err := s.db.Exec(`
 		INSERT INTO bookmarks (item_id, feed_id, link, title, content, pub_date, feed_name)
-		VALUES (:item_id, :feed_id, :link, :title, :content, :pub_date, :feed_name)
-	`, sql.Named("item_id", itemID), sql.Named("feed_id", feedID), sql.Named("link", link), sql.Named("title", title),
-		sql.Named("content", content), sql.Named("pub_date", pubDate), sql.Named("feed_name", feedName))
+		SELECT :item_id, :feed_id, NULLIF(:link, ''), :title, :content, :pub_date, :feed_name
+		WHERE NOT EXISTS (SELECT 1 FROM bookmarks WHERE item_id = :item_id)
+	`, sql.Named("item_id", itemID), sql.Named("feed_id", feedID), sql.Named("link", link),
+		sql.Named("title", title), sql.Named("content", content), sql.Named("pub_date", pubDate),
+		sql.Named("feed_name", feedName))
 	if err != nil {
 		if isUniqueViolation(err) {
 			return nil, fmt.Errorf("%w: bookmark already exists", ErrConflict)
 		}
 		return nil, err
+	}
+	inserted, err := result.RowsAffected()
+	if err != nil {
+		return nil, err
+	}
+	if inserted == 0 {
+		return s.FindBookmarkForItem(itemID, "")
 	}
 
 	id, err := result.LastInsertId()
@@ -144,12 +195,25 @@ func (s *Store) DeleteBookmark(id int64) error {
 	return nil
 }
 
-func (s *Store) DeleteBookmarkByLink(link string) error {
-	_, err := s.db.Exec(`DELETE FROM bookmarks WHERE link = :link`, sql.Named("link", link))
+// DeleteBookmarkForItem removes every bookmark that belongs to the item under
+// the identity rule, so unstarring either of two same-link items clears the
+// shared bookmark while an empty link only matches by item_id.
+func (s *Store) DeleteBookmarkForItem(itemID int64, link string) error {
+	if link == "" {
+		_, err := s.db.Exec(`DELETE FROM bookmarks WHERE item_id = :item_id`, sql.Named("item_id", itemID))
+		return err
+	}
+	_, err := s.db.Exec(`
+		DELETE FROM bookmarks
+		WHERE item_id = :item_id OR link = :link
+	`, sql.Named("item_id", itemID), sql.Named("link", link))
 	return err
 }
 
 func (s *Store) UpdateBookmarkItemIDByLink(itemID int64, link string) error {
+	if link == "" {
+		return nil
+	}
 	_, err := s.db.Exec(`
 		UPDATE bookmarks
 		SET item_id = :item_id

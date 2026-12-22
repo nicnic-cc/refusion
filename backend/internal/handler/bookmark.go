@@ -155,6 +155,19 @@ func (h *Handler) createBookmark(c *gin.Context) {
 
 	bookmark, err := h.store.CreateBookmark(req.ItemID, feedID, link, title, content, pubDate, feedName)
 	if err != nil {
+		// Starring either copy of an article shares the original snapshot.
+		// Explicit snapshot submissions still report duplicate links.
+		if req.ItemID != nil && errors.Is(err, store.ErrConflict) {
+			existing, findErr := h.store.FindBookmarkForItem(req.ItemID, link)
+			if findErr == nil {
+				dataResponse(c, existing)
+				return
+			}
+			if !errors.Is(findErr, store.ErrNotFound) {
+				internalError(c, findErr, "find existing bookmark")
+				return
+			}
+		}
 		if storeClientError(c, err) {
 			return
 		}

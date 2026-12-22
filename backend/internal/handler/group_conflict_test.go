@@ -7,8 +7,7 @@ import (
 	"testing"
 )
 
-// A duplicate group name is a client conflict (409), not a server error.
-func TestCreateDuplicateGroupReturnsConflict(t *testing.T) {
+func TestCreateGroupNameConflictReturnsBadRequest(t *testing.T) {
 	h, _ := newFeverTestHandler(t)
 	h.allowAnonAPI = true
 	r := newTestRouter()
@@ -20,8 +19,11 @@ func TestCreateDuplicateGroupReturnsConflict(t *testing.T) {
 		t.Fatalf("first create: expected 200, got %d", w.Code)
 	}
 	w = performRequest(r, http.MethodPost, "/api/groups", strings.NewReader(`{"name":"News"}`), hdr)
-	if w.Code != http.StatusConflict {
-		t.Fatalf("expected status 409, got %d", w.Code)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected status 400, got %d", w.Code)
+	}
+	if got := decodeErrorBody(t, w.Body.Bytes()); got != "group name already exists" {
+		t.Errorf("duplicate group error = %q", got)
 	}
 }
 

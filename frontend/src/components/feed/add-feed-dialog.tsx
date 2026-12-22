@@ -30,6 +30,7 @@ import {
 import { toast } from "sonner";
 import { DEFAULT_GROUP_ID } from "@/lib/groups";
 import { useI18n } from "@/lib/i18n";
+import { isFeedLinkConflict } from "@/lib/api-errors";
 import {
   DEFAULT_PULL_INTERVAL,
   FALLBACK_REFRESH_INTERVALS,
@@ -261,7 +262,11 @@ export function AddFeedDialog() {
       if (run === detectRun.current) handleClose();
     } catch (error) {
       if (run === detectRun.current) {
-        toast.error(apiErrorMessage(error, t("feed.toast.addFailed")));
+        toast.error(
+          isFeedLinkConflict(error)
+            ? t("feed.toast.linkExists")
+            : apiErrorMessage(error, t("feed.toast.addFailed")),
+        );
       }
     } finally {
       if (run === detectRun.current) setIsSubmitting(false);

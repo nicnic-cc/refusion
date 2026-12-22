@@ -180,8 +180,7 @@ export function useCreateBookmark() {
       const res = await bookmarkAPI.create({ item_id: item.id });
       return res.data!;
     },
-    onSuccess: (bookmark) => {
-      const itemId = resolveBookmarkItemId(bookmark);
+    onSuccess: (bookmark, item) => {
       // Optimistically insert/update across ALL bookmark list caches (including
       // feed/group-filtered variants). This may add the bookmark to a filtered
       // cache it doesn't belong in; onSettled below invalidates and reconciles.
@@ -193,19 +192,26 @@ export function useCreateBookmark() {
           const first = pages[0];
           if (!first) return old;
 
-          const index = first.data.findIndex(
-            (b) => resolveBookmarkItemId(b) === itemId,
+          // A cross-post can return a snapshot already present on a later page.
+          const pageIndex = pages.findIndex((page) =>
+            page.data.some((saved) => saved.id === bookmark.id),
           );
-          if (index !== -1) {
-            const newData = [...first.data];
-            newData[index] = bookmark;
-            pages[0] = { ...first, data: newData };
-          } else {
+          if (pageIndex !== -1) {
+            const page = pages[pageIndex];
+            pages[pageIndex] = {
+              ...page,
+              data: page.data.map((saved) =>
+                saved.id === bookmark.id ? bookmark : saved,
+              ),
+            };
+          } else if (bookmark.item_id === item.id) {
             pages[0] = {
               ...first,
               data: [bookmark, ...first.data],
               total: first.total + 1,
             };
+          } else {
+            return old;
           }
           return { ...old, pages };
         },
