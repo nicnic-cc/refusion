@@ -217,8 +217,9 @@ How the pull finds an item's own page on the feed's site: see
 - URL validation + private-network blocking by default for feed fetches.
   The outbound client (`internal/pkg/httpc/client.go`) checks the resolved
   address again at connect time (DNS rebinding) and on every redirect, and
-  caps redirects; a configured proxy is trusted. Feed bodies are capped in
-  `pull/parser.go`.
+  caps redirects. A configured proxy is trusted. The shared client caps
+  decoded bytes so compressed size cannot hide a large response. Consumers
+  keep their own caps for stricter limits and callers with a custom client.
 - Cross-origin reads require CORS response headers before browsers can expose
   the response. Cross-origin writes also need a request check because some
   writes need no preflight. Both use the same allowlist.

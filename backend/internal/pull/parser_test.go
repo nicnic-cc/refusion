@@ -2,6 +2,7 @@ package pull
 
 import (
 	"context"
+	"errors"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -12,8 +13,17 @@ import (
 	"time"
 
 	"github.com/0x2E/fusion/internal/model"
+	"github.com/0x2E/fusion/internal/pkg/httpc"
 	"github.com/mmcdole/gofeed"
 )
+
+func TestFetchAndParseRejectsBodyOverSharedLimit(t *testing.T) {
+	server := serveFeedOfSize(t, (16<<20)+1)
+	_, err := FetchAndParse(context.Background(), &model.Feed{Link: server.URL}, 5*time.Second, true)
+	if !errors.Is(err, httpc.ErrResponseTooLarge) {
+		t.Fatalf("expected the shared body limit, got %v", err)
+	}
+}
 
 func TestFetchAndParseSendsConditionalHeadersAndHandles304(t *testing.T) {
 	var gotIfNoneMatch string

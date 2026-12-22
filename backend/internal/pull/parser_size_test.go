@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/0x2E/fusion/internal/model"
 )
@@ -45,7 +44,8 @@ func serveFeedOfSize(t *testing.T, total int) *httptest.Server {
 func TestFetchAndParseRejectsOversizedFeed(t *testing.T) {
 	server := serveFeedOfSize(t, testFeedLimit+1)
 
-	_, err := FetchAndParse(context.Background(), &model.Feed{Link: server.URL}, 30*time.Second, true)
+	// A bare test client isolates the parser's own cap from the shared transport cap.
+	_, err := FetchAndParseWith(context.Background(), server.Client(), &model.Feed{Link: server.URL}, true)
 	if err == nil {
 		t.Fatal("expected error for feed over the size limit, got nil")
 	}
@@ -57,7 +57,7 @@ func TestFetchAndParseRejectsOversizedFeed(t *testing.T) {
 func TestFetchAndParseAcceptsFeedAtSizeLimit(t *testing.T) {
 	server := serveFeedOfSize(t, testFeedLimit)
 
-	result, err := FetchAndParse(context.Background(), &model.Feed{Link: server.URL}, 30*time.Second, true)
+	result, err := FetchAndParseWith(context.Background(), server.Client(), &model.Feed{Link: server.URL}, true)
 	if err != nil {
 		t.Fatalf("FetchAndParse() failed for feed exactly at the limit: %v", err)
 	}

@@ -1,16 +1,93 @@
 package httpc
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
 )
+
+func TestNewClientCapsDecodedBody(t *testing.T) {
+	const limit = 16 << 20
+	tests := []struct {
+		name      string
+		size      int
+		wantError bool
+	}{
+		{name: "exact decoded limit", size: limit},
+		{name: "one decoded byte over", size: limit + 1, wantError: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Encoding", "gzip")
+				// With no compression the wire body exceeds the exact decoded limit.
+				gz, err := gzip.NewWriterLevel(w, gzip.NoCompression)
+				if err != nil {
+					t.Errorf("gzip writer: %v", err)
+					return
+				}
+				defer gz.Close()
+				buf := bytes.Repeat([]byte("x"), 32<<10)
+				for left := tt.size; left > 0; {
+					n := min(left, len(buf))
+					if _, err := gz.Write(buf[:n]); err != nil {
+						return
+					}
+					left -= n
+				}
+			}))
+			defer server.Close()
+
+			client, err := NewClient(5*time.Second, "", true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp, err := client.Get(server.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			n, err := io.Copy(io.Discard, resp.Body)
+			if n != limit || (tt.wantError && !errors.Is(err, ErrResponseTooLarge)) || (!tt.wantError && err != nil) {
+				t.Fatalf("copied %d bytes, error %v; want %d bytes, limit error=%t", n, err, limit, tt.wantError)
+			}
+		})
+	}
+}
+
+func TestNewClientChecksKnownBodyLength(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa((16<<20)+1))
+	}))
+	defer server.Close()
+	client, err := NewClient(time.Second, "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := client.Get(server.URL)
+	if resp != nil {
+		resp.Body.Close()
+	}
+	if !errors.Is(err, ErrResponseTooLarge) {
+		t.Fatalf("expected the body limit before reading, got %v", err)
+	}
+	resp, err = client.Head(server.URL)
+	if err != nil {
+		t.Fatalf("HEAD carries size metadata without a body: %v", err)
+	}
+	resp.Body.Close()
+}
 
 func TestNewClientBlocksPrivateDialTargets(t *testing.T) {
 	var hits atomic.Int32
