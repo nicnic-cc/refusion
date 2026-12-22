@@ -17,7 +17,7 @@ The editor shows a live preview of the request for the newest article in scope. 
 A secret holds a token the receiver needs, such as an access token or an API key. Add it under **Request**, in **Secrets**, with a name and a value. Templates read it as `{{.secrets.<name>}}`, in the URL, a header or the body.
 
 - A name uses letters, digits and underscores, and doesn't start with a digit.
-- A template that names a secret the webhook doesn't declare is an error. Preview, test and save all refuse it, so a typo can't send an empty token.
+- A template that names a secret the webhook doesn't declare is an error. Preview, test and save all refuse it, so a typo can't send an empty token. Read each secret by its name, as `.secrets.token` or `index .secrets "token"`. A template that loops over `.secrets` is refused, because refusion can't check which name it reads.
 - The preview shows each secret's value as `••••••`.
 
 Secrets, header values and the signing secret are never shown again once saved. A saved one shows as "Saved · hidden" with Replace and Remove. Remove takes effect when you save, and Undo brings it back before that.
@@ -84,7 +84,7 @@ Functions:
 - `.item.excerpt | default .feed.name` uses the second value when the first is empty.
 - `.secrets.server | raw` prints a value without escaping.
 
-Every value is escaped for where it lands. In the URL it is URL-encoded. In a header, line breaks are removed. In a JSON body it is JSON-escaped, so write only the quotes around it: `"title": "{{.item.title}}"`. An `application/x-www-form-urlencoded` body is form-encoded. The text you type around values is never escaped. That is why a server address kept in a secret needs `raw` at the start of the URL: escaped, `https://` would become `https%3A%2F%2F`.
+Every value is escaped for where it lands. In the URL it is URL-encoded. In a header, line breaks and other control characters are removed. In a JSON body it is JSON-escaped, so write only the quotes around it: `"title": "{{.item.title}}"`. An `application/x-www-form-urlencoded` body is form-encoded. The text you type around values is never escaped. That is why a server address kept in a secret needs `raw` at the start of the URL: escaped, `https://` would become `https%3A%2F%2F`.
 
 ## Signature
 
@@ -94,4 +94,4 @@ If a webhook has a signing secret, each request carries an `X-Refusion-Signature
 
 By default webhooks can't reach private or localhost addresses, such as a ntfy server on your LAN. Set `FUSION_ALLOW_PRIVATE_WEBHOOKS=true` to allow them. It is separate from `FUSION_ALLOW_PRIVATE_FEEDS`, because a webhook sends data out. Both are in [`.env.example`](../.env.example).
 
-Without a password or OIDC (anonymous mode), anyone who reaches refusion could make it send requests. So in that mode, creating, editing, switching on and testing webhooks is refused unless `FUSION_ALLOW_PRIVATE_WEBHOOKS` is true. Listing, switching off and deleting always work.
+Without a password or OIDC (anonymous mode), anyone who reaches refusion could make it send requests. So in that mode, creating, editing, switching on and testing webhooks is refused unless `FUSION_ALLOW_PRIVATE_WEBHOOKS` is true. The preview of a saved webhook is refused too, because a template could print part of its secrets. A new webhook's preview still works. Listing, switching off and deleting always work.

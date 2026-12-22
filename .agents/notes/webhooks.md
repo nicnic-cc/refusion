@@ -122,8 +122,7 @@ Code: `backend/internal/handler/webhook.go`.
   update, enable and test answer 403 there, unless
   `FUSION_ALLOW_PRIVATE_WEBHOOKS` is true. List, get, disable and delete
   stay open, so a webhook can always be stopped.
-- 2026-12-22 (agent): preview answers 403 there too when the draft names a
-  saved webhook. The caller writes the template, so `truncate` or `slice`
+- Preview answers 403 there too when the draft names a saved webhook. The caller writes the template, so `truncate` or `slice`
   would read a saved token piece by piece past the masker, which only knows
   whole values. A draft without an id reads nothing saved and stays open,
   so a new webhook can still be previewed.
@@ -136,9 +135,16 @@ Code: `frontend/src/routes/webhooks.lazy.tsx`, `frontend/src/components/webhook/
 
 - The editor never holds a saved secret. A saved header value, secret or
   signing secret shows as a locked line, and keeping it sends `null`.
-  Renaming a saved header drops its kept value, because the server matches
-  kept values by header name. A saved secret's name is read-only for the
-  same reason.
+  The server matches kept values by header name, so a row keeps its saved
+  value only while its name matches the saved one (trimmed, any case, as
+  `CanonicalHeaderKey` matches). Any other name turns the locked line into
+  an input, and Save waits for a value, because sending `""` would store
+  an empty token. A saved secret's name is read-only for the same reason.
+- The scope picker lists the empty default folder when the scope names it.
+  The sidebar hides that folder, and so did the picker, which saved a
+  scope the owner could neither see nor remove.
+- With All feeds checked, the tree under it is disabled, not only dimmed.
+  Dimmed boxes still took Tab, and Space on one turned All feeds off.
 - Duplicate opens a create whose draft `id` is the original's, so the copy
   keeps the original's tokens without the page ever seeing them.
 - Preview and Test send the unsaved draft, with the same `id`, so an edit
@@ -214,3 +220,21 @@ Code: `frontend/src/components/feed/webhook-coverage.tsx`.
   never show.
 - The markers reach the one mounted editor through a small store in the
   same file, so `feeds.lazy.tsx` gains one line instead of a provider.
+
+## Decisions
+
+From the bug-sweep fixes of 2026-12-22.
+
+- 2026-12-22 (user): an empty content type keeps no body escaping. The
+  content type picks the escaper, and a body with none is plain text.
+- 2026-12-22 (agent): in anonymous mode the preview refuses a draft that
+  names a saved webhook (an id in the body). A draft without an id reads
+  nothing saved and stays allowed, because the default deployment runs
+  anonymous and the new-webhook preview has no secret to leak.
+- 2026-12-22 (agent): the sidebar chords check `isLayerOpen()` from
+  `use-keyboard.ts`, as the other shortcut hooks do, so they wait while the
+  webhook editor is open. The check skips mobile, where the sidebar is
+  itself a Sheet.
+- 2026-12-22 (agent): a header rename in the editor keeps the saved value
+  only while the name is unchanged. Any other name change opens the value
+  for input and never sends an empty value.

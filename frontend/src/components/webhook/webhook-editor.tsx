@@ -53,9 +53,11 @@ import { StatusSwitch } from "@/components/common/status-switch";
 import {
   WEBHOOK_METHODS,
   isComplete,
+  keepsSavedValue,
   newHeaderRow,
   newSecretRow,
   missingParts,
+  sameHeaderName,
   secretRowProblem,
   toDraft,
   type EditorTarget,
@@ -105,10 +107,6 @@ export function WebhookEditor({
       </DialogContent>
     </Dialog>
   );
-}
-
-function sameHeaderName(a: string, b: string) {
-  return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
 function WebhookEditorForm({
@@ -161,12 +159,7 @@ function WebhookEditorForm({
   };
   const editHeader = (key: number, patch: Partial<HeaderRow>) =>
     edit({
-      headers: form.headers.map((h) =>
-        h.key !== key
-          ? h
-          : // A kept value belongs to the saved header's name.
-            { ...h, ...patch, saved: h.saved && patch.name === undefined },
-      ),
+      headers: form.headers.map((h) => (h.key === key ? { ...h, ...patch } : h)),
     });
 
   const draft = useMemo(
@@ -234,13 +227,17 @@ function WebhookEditorForm({
   const handleSave = async () => {
     if (!isComplete(missing)) {
       setShowMissing(true);
-      if (missing.url || missing.secrets.length > 0) setRequestOpen(true);
+      if (missing.url || missing.headers.length > 0 || missing.secrets.length > 0) {
+        setRequestOpen(true);
+      }
       if (missing.condition !== null) setConditionsOpen(true);
       const first = missing.name
         ? `${ids}-name`
         : missing.url
           ? `${ids}-url`
-          : missing.secrets.length > 0
+          : missing.headers.length > 0
+            ? `${ids}-header-${missing.headers[0]}`
+            : missing.secrets.length > 0
             ? `${ids}-secret-${missing.secrets[0]}`
             : null;
       // Wait a frame so a section opened just now has rendered its field.
@@ -371,7 +368,9 @@ function WebhookEditorForm({
       <div className="space-y-2">
         <p className="text-sm font-medium">{t("webhooks.field.headers")}</p>
         {form.headers.map((h) => {
-          const error = headerError(h);
+          const needsValue = shown?.headers.includes(h.key) ?? false;
+          const error = needsValue ? required : headerError(h);
+          const kept = keepsSavedValue(h);
           return (
             <div key={h.key} className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -385,7 +384,11 @@ function WebhookEditorForm({
                   spellCheck={false}
                 />
                 <SecretInput
-                  saved={h.saved}
+                  // Remounts when a rename drops or restores the kept value,
+                  // so the locked line never stays up for a value that is gone.
+                  key={String(kept)}
+                  id={`${ids}-header-${h.key}`}
+                  saved={kept}
                   value={h.value}
                   onChange={(value) => editHeader(h.key, { value })}
                   ariaLabel={t("webhooks.field.headerValue")}

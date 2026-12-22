@@ -31,9 +31,25 @@ export interface HeaderRow {
   key: number;
   name: string;
   value: string;
-  // The server holds a value for this header that the editor never sees.
-  // An empty input then keeps it.
-  saved: boolean;
+  // The name the server holds a value under, which the editor never sees.
+  // The server matches kept values by name, so an empty input keeps it only
+  // while the row still has that name.
+  savedName: string | null;
+}
+
+// Header names match the way the server's CanonicalHeaderKey does.
+export function sameHeaderName(a: string, b: string) {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+export function keepsSavedValue(h: HeaderRow): boolean {
+  return h.savedName !== null && sameHeaderName(h.name, h.savedName);
+}
+
+// A renamed saved header lost its value, and sending "" would store an empty
+// token while the owner believes the old one is kept.
+export function headerNeedsValue(h: HeaderRow): boolean {
+  return h.savedName !== null && !keepsSavedValue(h) && h.value === "";
 }
 
 export interface SecretRow {
@@ -87,7 +103,7 @@ function webhookConditions(rule: FilterRule | null): DraftRule {
 }
 
 export function newHeaderRow(): HeaderRow {
-  return { key: ++nextRowKey, name: "", value: "", saved: false };
+  return { key: ++nextRowKey, name: "", value: "", savedName: null };
 }
 
 export function newSecretRow(): SecretRow {
@@ -121,7 +137,7 @@ export function formFromWebhook(w: Webhook): WebhookForm {
     headers: w.headers.map((h) => ({
       ...newHeaderRow(),
       name: h.name,
-      saved: h.value_set,
+      savedName: h.value_set ? h.name : null,
     })),
     body: w.body,
     secrets: w.secrets_set.map((name) => ({
@@ -142,6 +158,8 @@ export function formFromWebhook(w: Webhook): WebhookForm {
 export interface MissingParts {
   name: boolean;
   url: boolean;
+  // Keys of renamed saved header rows with no new value, in form order.
+  headers: number[];
   // Keys of secret rows with an empty or invalid name, or a new one with
   // an empty value, in form order.
   secrets: number[];
@@ -156,6 +174,7 @@ export function missingParts(form: WebhookForm): MissingParts {
   return {
     name: form.name.trim() === "",
     url: form.url.trim() === "",
+    headers: form.headers.filter(headerNeedsValue).map((h) => h.key),
     secrets: form.secrets
       .filter((s) => !s.removed && secretRowProblem(form, s) !== null)
       .map((s) => s.key),
@@ -164,7 +183,13 @@ export function missingParts(form: WebhookForm): MissingParts {
 }
 
 export function isComplete(m: MissingParts): boolean {
-  return !m.name && !m.url && m.secrets.length === 0 && m.condition === null;
+  return (
+    !m.name &&
+    !m.url &&
+    m.headers.length === 0 &&
+    m.secrets.length === 0 &&
+    m.condition === null
+  );
 }
 
 export type SecretProblem = "name" | "duplicate" | "value";
@@ -198,7 +223,7 @@ export function toDraft(form: WebhookForm, sourceId?: number): WebhookDraft {
     content_type: form.contentType,
     headers: form.headers.map((h) => ({
       name: h.name,
-      value: h.saved && h.value === "" ? null : h.value,
+      value: keepsSavedValue(h) && h.value === "" ? null : h.value,
     })),
     body: form.body,
     // A removed secret is left out, which deletes it on the server.

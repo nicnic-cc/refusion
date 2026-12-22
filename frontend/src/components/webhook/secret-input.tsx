@@ -41,7 +41,11 @@ export function SecretInput({
   className?: string;
 }) {
   const { t } = useI18n();
-  const [mode, setMode] = useState<Mode>(saved ? "locked" : "input");
+  // Typed text on a saved value is a replacement in progress, as when a
+  // header renamed and back again remounts this input.
+  const [mode, setMode] = useState<Mode>(
+    !saved ? "input" : value === "" ? "locked" : "replacing",
+  );
 
   if (mode === "locked" || mode === "removed") {
     const removed = mode === "removed";

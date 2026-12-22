@@ -12,7 +12,7 @@ import {
   DialogPortal,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { Feed, WebhookScope } from "@/lib/api";
+import type { Feed, Group, WebhookScope } from "@/lib/api";
 import { getFaviconUrl } from "@/lib/api/favicon";
 import { getSidebarGroups } from "@/lib/groups";
 import { useI18n } from "@/lib/i18n";
@@ -25,6 +25,14 @@ const NO_FEEDS: Feed[] = [];
 // Pills past this many collapse into "+ N more folders", so the summary
 // stays within about two lines.
 const SUMMARY_FOLDERS = 6;
+
+// The sidebar's folders, plus any folder the scope names that the sidebar
+// hides: the empty default folder. Hidden, it was still saved with no way
+// to see or remove it.
+function scopeGroups(groups: Group[], feeds: Feed[], groupIds: Set<number>) {
+  const sidebar = new Set(getSidebarGroups(groups, feeds).map((g) => g.id));
+  return groups.filter((g) => sidebar.has(g.id) || groupIds.has(g.id));
+}
 
 // Feeds the scope covers, for the "Feeds covered" count beside the field label.
 export function useScopeTotal(scopeAll: boolean, scopes: WebhookScope[]) {
@@ -43,7 +51,7 @@ function useScopePills(scopes: WebhookScope[]) {
   const feedsByGroup = useFeedsByGroup();
   const groupIds = new Set(scopes.flatMap((s) => s.group_id ?? []));
   const feedIds = new Set(scopes.flatMap((s) => s.feed_id ?? []));
-  return getSidebarGroups(groups, feeds).flatMap((g) => {
+  return scopeGroups(groups, feeds, groupIds).flatMap((g) => {
     const all = feedsByGroup[g.id] ?? NO_FEEDS;
     if (groupIds.has(g.id)) {
       return [{ id: g.id, folder: g.name, detail: t("webhooks.scope.pillAll") }];
@@ -175,6 +183,9 @@ function ScopeTree({
   const groupIds = new Set(scopes.flatMap((s) => s.group_id ?? []));
   const feedIds = new Set(scopes.flatMap((s) => s.feed_id ?? []));
   const feedsOf = (groupId: number) => feedsByGroup[groupId] ?? NO_FEEDS;
+  // Folders picked when the tree opened stay listed, so unticking a hidden
+  // one does not make its row vanish under the pointer.
+  const [pinned] = useState(() => groupIds);
 
   // Folders holding picked feeds start open, so a saved scope reads at a glance.
   const [open, setOpen] = useState<Set<number>>(
@@ -214,7 +225,11 @@ function ScopeTree({
   // A folder-name match shows the whole folder; otherwise only matching
   // feeds show, under their folder.
   const q = query.trim().toLowerCase();
-  const visible = getSidebarGroups(groups, feeds).flatMap((g) => {
+  const visible = scopeGroups(
+    groups,
+    feeds,
+    new Set([...pinned, ...groupIds]),
+  ).flatMap((g) => {
     const all = feedsOf(g.id);
     if (!q || g.name.toLowerCase().includes(q)) return [{ group: g, shown: all }];
     const hits = all.filter((f) => f.name.toLowerCase().includes(q));
@@ -243,6 +258,7 @@ function ScopeTree({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              disabled={scopeAll}
               placeholder={t("webhooks.scope.search")}
               aria-label={t("webhooks.scope.search")}
               className="h-9 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground max-md:h-11 max-md:text-base"
@@ -283,6 +299,9 @@ function ScopeTree({
                         type="checkbox"
                         className="size-4 shrink-0 accent-primary"
                         checked={whole}
+                        // Dimming alone left them reachable by Tab, and Space
+                        // then turned All feeds off.
+                        disabled={scopeAll}
                         onChange={(e) => toggleGroup(group.id, e.target.checked)}
                       />
                       <span className="min-w-0 truncate">{group.name}</span>
@@ -308,7 +327,7 @@ function ScopeTree({
                           type="checkbox"
                           className="size-4 shrink-0 accent-primary"
                           checked={whole || feedIds.has(feed.id)}
-                          disabled={whole}
+                          disabled={scopeAll || whole}
                           onChange={(e) => toggleFeed(feed.id, e.target.checked)}
                         />
                         <FeedFavicon
