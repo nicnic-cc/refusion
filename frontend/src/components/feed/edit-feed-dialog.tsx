@@ -42,6 +42,7 @@ import { DefaultViewSelect } from "@/components/feed/default-view-select";
 import { LinksOpenSelect } from "@/components/feed/links-open-select";
 import { FeedOptionRow } from "@/components/feed/feed-option-row";
 import { FeedCssRow } from "@/components/feed/feed-css-row";
+import { FeedWebhooksRow } from "@/components/feed/webhook-coverage";
 
 export function EditFeedDialog() {
   const { t } = useI18n();
@@ -373,6 +374,13 @@ export function EditFeedDialog() {
               />
             </FeedOptionRow>
             {editingFeed && <FeedCssRow feed={editingFeed} />}
+            {editingFeed && (
+              <FeedWebhooksRow
+                feedId={editingFeed.id}
+                groupId={liveFeed?.group_id ?? editingFeed.group_id}
+                onNavigate={handleClose}
+              />
+            )}
           </div>
 
           {/* Footer */}
