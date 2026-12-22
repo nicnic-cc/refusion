@@ -1,6 +1,6 @@
 # Releasing
 
-How to cut a release, and the decisions behind it.
+How to cut a release, and the gotchas behind it.
 
 ## Cut a release
 
@@ -18,14 +18,6 @@ git push origin vX.Y.Z
 ```shell
 gh release edit vX.Y.Z -R nicnic-cc/refusion --notes-file <file>
 ``` Publishing triggers `docker.yml`, which pushes `ghcr.io/nicnic-cc/refusion` with the semver tag (`X.Y.Z`) and `latest`. Images exist only for published releases; there is no `:main` image.
-
-## Decisions (2026-10-10 and 2026-10-13)
-
-- Plain semver from v0.1.0.
-- GHCR only, no Docker Hub.
-- Binary, zip and image are named `refusion`. The `FUSION_` env vars, `cmd/fusion` and `/data/fusion.db` stay, so a Fusion volume works as it is.
-- Images come only from published releases.
-- The image must not run as root: the entrypoint hands `/data` to uid 1000, then drops root.
 
 ## Upstream tags stay out
 

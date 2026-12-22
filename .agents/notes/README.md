@@ -35,8 +35,8 @@ checks in [`dev.md`](../dev.md).
 - `article-links.md` (fork): `FUSION_PUBLIC_URL`, links that open one
   article, and the login that returns to them
 - `article-views.md` (fork): feed text, full article and web page views,
-  the per-feed default view, web page sandboxing, item permalinks, and the
-  reading column and sanitizer decisions
+  the per-feed default view, web page sandboxing, item permalinks and the
+  close button
 - `fetch-progress.md` (fork): pull to refresh, check progress, the new
   articles pill and per-feed check state
 - `feed-filter.md` (fork): the per-feed and global article filters, why
