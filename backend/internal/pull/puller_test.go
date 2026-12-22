@@ -2,6 +2,7 @@ package pull
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -87,6 +88,86 @@ func TestRefreshFeedPreservesValidatorsWhen304OmitHeaders(t *testing.T) {
 	}
 	if updatedFeed.FetchState.ExpiresAt != expires.Unix() {
 		t.Fatalf("expires_at = %d, want %d", updatedFeed.FetchState.ExpiresAt, expires.Unix())
+	}
+}
+
+func TestPullFeedRecordsFailureWhenItemsCannotBeSaved(t *testing.T) {
+	const savedDate = "Mon, 02 Jan 2006 15:04:05 GMT"
+	var changed atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		etag, date, guid := `"saved"`, savedDate, "first"
+		if changed.Load() {
+			etag, date, guid = `"unsaved"`, "Tue, 03 Jan 2006 15:04:05 GMT", "second"
+		}
+		if r.Header.Get("If-None-Match") == etag {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		w.Header().Set("Content-Type", "application/rss+xml")
+		w.Header().Set("ETag", etag)
+		w.Header().Set("Last-Modified", date)
+		_, _ = fmt.Fprintf(w, `<rss version="2.0"><channel><title>Demo</title>
+<item><guid>%s</guid><title>Item</title><link>https://example.com/%s</link></item>
+</channel></rss>`, guid, guid)
+	}))
+	defer server.Close()
+
+	dbPath := filepath.Join(t.TempDir(), "test.db")
+	st, err := store.New(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	feed, err := st.CreateFeed(1, "Feed", server.URL, "", "", nil, "feed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := New(st, &config.Config{
+		PullInterval: 1800, PullTimeout: 5, PullConcurrency: 1,
+		PullMaxBackoff: 604800, AllowPrivateFeeds: true,
+	})
+	refresh := func() {
+		t.Helper()
+		if err := p.RefreshFeed(context.Background(), feed.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refresh()
+
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`CREATE TRIGGER reject_item_insert BEFORE INSERT ON items
+		BEGIN SELECT RAISE(ABORT, 'disabled for test'); END`); err != nil {
+		t.Fatal(err)
+	}
+	changed.Store(true)
+	refresh()
+
+	failed, err := st.GetFeed(feed.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs := failed.FetchState
+	if fs.ConsecutiveFailures != 1 || fs.LastError == "" {
+		t.Errorf("the failed save did not record a fetch failure: %+v", fs)
+	}
+	if fs.ETag != `"saved"` || fs.LastModified != savedDate || failed.ItemCount != 1 {
+		t.Errorf("the failed save replaced the last successful state: %+v (items: %d)", fs, failed.ItemCount)
+	}
+
+	if _, err := db.Exec(`DROP TRIGGER reject_item_insert`); err != nil {
+		t.Fatal(err)
+	}
+	refresh()
+	recovered, err := st.GetFeed(feed.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recovered.ItemCount != 2 || recovered.FetchState.ETag != `"unsaved"` || recovered.FetchState.ConsecutiveFailures != 0 {
+		t.Errorf("the retry did not save the second article: %+v", recovered)
 	}
 }
 

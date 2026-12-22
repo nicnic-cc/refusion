@@ -246,6 +246,17 @@ func (p *Puller) pullFeed(ctx context.Context, feed *model.Feed) {
 	newCount, err := p.createItems(feed, inputs)
 	if err != nil {
 		p.logger.Error("failed to batch create items", "feed_id", feed.ID, "error", err)
+		// A later 304 could hide unsaved items if we accepted these validators.
+		if err := p.store.UpdateFeedFetchFailure(feed.ID, store.UpdateFeedFetchFailureParams{
+			CheckedAt:       checkedAt,
+			HTTPStatus:      result.HTTPStatus,
+			LastError:       fmt.Sprintf("save items: %v", err),
+			RetryAfterUntil: result.RetryAfterUntil,
+			IntervalSeconds: int64(p.effectiveInterval(feed).Seconds()),
+			MaxBackoff:      int64(p.maxBackoff.Seconds()),
+		}); err != nil {
+			p.logger.Error("failed to record failure", "feed_id", feed.ID, "error", err)
+		}
 		return
 	}
 	p.progress.addNewItems(newCount)

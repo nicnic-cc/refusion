@@ -167,7 +167,8 @@ Periodic pull skips feed when:
 
 - Request headers: `If-None-Match` (from `etag`) and `If-Modified-Since` (from `last_modified`)
 - Response handling:
-  - `200`: parse items and refresh validators/cache metadata
+  - `200`: refresh validators only after saving the items. If the save fails,
+    record a failure so a later `304` cannot hide unsaved items.
   - `304`: treat as successful check without item parsing
 - If a `304` response omits validators or cache headers, previous stored values are kept.
 
@@ -184,8 +185,9 @@ flowchart TD
     D -- no --> E[Send GET with If-None-Match/If-Modified-Since]
 
     E --> F{HTTP status}
-    F -- 200 --> G[Parse items and upsert]
-    G --> H[Update success state]
+    F -- 200 --> G[Parse and save items]
+    G -- saved --> H[Update success state]
+    G -- failed --> I[Update failure state in one transaction]
     F -- 304 --> H
     F -- other/error --> I[Update failure state in one transaction]
 
