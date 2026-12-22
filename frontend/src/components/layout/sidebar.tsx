@@ -6,6 +6,7 @@ import {
   Rss,
   Search,
   Settings,
+  Webhook,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { Logo } from "@/components/brand/logo";
@@ -140,6 +141,11 @@ export const Sidebar = memo(function Sidebar() {
                 <Rss />
                 {t("sidebar.manageFeeds")}
                 <DropdownMenuShortcut>g f</DropdownMenuShortcut>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate({ to: "/webhooks" })}>
+                <Webhook />
+                {t("sidebar.webhooks")}
+                <DropdownMenuShortcut>g w</DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setSettingsOpen(true)}>
                 <Settings />

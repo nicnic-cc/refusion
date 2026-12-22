@@ -69,6 +69,7 @@ export function ShortcutsDialog() {
         { keys: "g s", action: t("shortcuts.action.goStarred") },
         { keys: "g h", action: t("shortcuts.action.goAllFeeds") },
         { keys: "g f", action: t("shortcuts.action.goFeeds") },
+        { keys: "g w", action: t("shortcuts.action.goWebhooks") },
       ],
     },
   ];

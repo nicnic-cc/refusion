@@ -40,7 +40,7 @@ sidebar hides feeds with nothing matching, but keeps every feed it showed since
 the view was entered, so reading or marking all read doesn't pull rows away.
 
 This keeps list context stable while opening/closing article detail. `g u` /
-`g a` / `g s` switch the filter of the current view, `g h` / `g f` jump to all feeds / feed management; all are navigation sugar over the same URLs.
+`g a` / `g s` switch the filter of the current view, `g h` / `g f` / `g w` jump to all feeds / feed management / webhooks; all are navigation sugar over the same URLs.
 
 Opening a feed from an article (its feed link) opens that feed's folder in the
 sidebar and scrolls to the feed; other folders stay as they are (decided
@@ -70,7 +70,9 @@ open article (drawer or pane) shows the sanitized feed text (`lib/content.ts`),
 the full article or the web page ([article-views.md](article-views.md)), with
 prev/next in the top bar on desktop and in the footer on mobile; feed
 management (`/feeds`) hosts grouped feed/group CRUD, refresh-all, reorder
-mode, the per-feed and global filters, and OPML import/export. Component names map to these areas directly — browse
+mode, the per-feed and global filters, and OPML import/export; webhooks
+(`/webhooks`, linked under Manage feeds) host webhook CRUD with preview and
+test ([webhooks.md](webhooks.md)). Component names map to these areas directly — browse
 `frontend/src/components/` for the implementation.
 
 Icon controls get the styled tooltip (`components/common/tooltip-button.tsx`,
@@ -173,7 +175,7 @@ dialog and no countdown. The state lives in `store/pending-feed-reads.ts`.
 
 ## 7. Keyboard interactions
 
-The app is keyboard-first. Shortcut categories: search/dialog toggles, article navigation (next/previous), sidebar tree navigation (Shift chords, which article keys ignore), read/star toggles, article view toggles (`w` full article, `shift+w` web page), filter switches and jumps (`g u` / `g a` / `g s` / `g h` / `g f`), and `?` for in-app help. The authoritative binding list lives in the shortcuts help dialog and its source; avoid duplicating it here so docs and code do not drift.
+The app is keyboard-first. Shortcut categories: search/dialog toggles, article navigation (next/previous), sidebar tree navigation (Shift chords, which article keys ignore), read/star toggles, article view toggles (`w` full article, `shift+w` web page), filter switches and jumps (`g u` / `g a` / `g s` / `g h` / `g f` / `g w`), and `?` for in-app help. The authoritative binding list lives in the shortcuts help dialog and its source; avoid duplicating it here so docs and code do not drift.
 
 ## 8. Authentication UX
 

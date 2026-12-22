@@ -249,6 +249,12 @@ export function useKeyboardShortcuts() {
           resetPrefix();
           return;
         }
+        if (key === "w") {
+          event.preventDefault();
+          state.navigate({ to: "/webhooks" });
+          resetPrefix();
+          return;
+        }
 
         resetPrefix();
       }
