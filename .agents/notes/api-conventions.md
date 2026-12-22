@@ -82,6 +82,8 @@ Handlers report failures as `{"error": "<message>"}`:
 
 - `400` — invalid input (message varies)
 - `401` — `"unauthorized"`
+- `403` — webhook create, update, enable and test in anonymous mode, unless
+  `FUSION_ALLOW_PRIVATE_WEBHOOKS` is true (see [webhooks.md](webhooks.md))
 - `404` — `"<resource> not found"`
 - `409` — duplicate group name, feed link or bookmark (readable message,
   from `store.ErrConflict` via `storeClientError`)

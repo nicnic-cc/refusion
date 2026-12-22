@@ -188,6 +188,15 @@ func (h *Handler) SetupRouter() *gin.Engine {
 			auth.DELETE("/groups/:id/filter", h.deleteGroupFilter)
 			auth.POST("/groups/:id/filter/preview", h.previewGroupFilter)
 
+			auth.GET("/webhooks", h.listWebhooks)
+			auth.POST("/webhooks", h.createWebhook)
+			auth.POST("/webhooks/preview", h.previewWebhook)
+			auth.POST("/webhooks/test", h.testWebhook)
+			auth.GET("/webhooks/:id", h.getWebhook)
+			auth.PUT("/webhooks/:id", h.updateWebhook)
+			auth.PATCH("/webhooks/:id", h.setWebhookEnabled)
+			auth.DELETE("/webhooks/:id", h.deleteWebhook)
+
 			auth.GET("/pull/status", h.pullStatus)
 			auth.GET("/pull/new-count", h.pullNewCount)
 			auth.POST("/pull", h.startPull)

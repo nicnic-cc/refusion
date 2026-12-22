@@ -275,4 +275,5 @@ export const appAPI = {
 
 export * from "./types";
 export * from "./pull";
+export * from "./webhooks";
 export { APIError, apiErrorMessage, setUnauthorizedCallback } from "./client";
