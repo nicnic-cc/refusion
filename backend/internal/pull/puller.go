@@ -243,7 +243,7 @@ func (p *Puller) pullFeed(ctx context.Context, feed *model.Feed) {
 		p.logger.Error("failed to apply feed filter", "feed_id", feed.ID, "error", err)
 	}
 
-	newCount, err := p.store.BatchCreateItemsIgnore(feed.ID, inputs)
+	newCount, err := p.createItems(feed, inputs)
 	if err != nil {
 		p.logger.Error("failed to batch create items", "feed_id", feed.ID, "error", err)
 		return

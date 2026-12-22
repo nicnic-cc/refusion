@@ -16,6 +16,7 @@ import (
 	"github.com/0x2E/fusion/internal/handler"
 	"github.com/0x2E/fusion/internal/pull"
 	"github.com/0x2E/fusion/internal/store"
+	"github.com/0x2E/fusion/internal/webhook"
 	"github.com/gin-gonic/gin"
 	"github.com/mattn/go-isatty"
 	"golang.org/x/sync/errgroup"
@@ -43,10 +44,27 @@ func run() error {
 	defer st.Close()
 
 	puller := pull.New(st, cfg)
+
+	allowPrivateWebhooks, err := config.AllowPrivateWebhooks()
+	if err != nil {
+		return err
+	}
+	sender, err := webhook.NewSender(allowPrivateWebhooks, webhook.StoreResults(st))
+	if err != nil {
+		return err
+	}
+	defer sender.Close()
+	dispatcher, err := webhook.NewDispatcher(st, sender, cfg.PublicURL)
+	if err != nil {
+		return err
+	}
+	pull.AttachDispatcher(puller, dispatcher)
+
 	h, err := handler.New(st, cfg, puller)
 	if err != nil {
 		return err
 	}
+	h.SetWebhooks(dispatcher, sender, allowPrivateWebhooks)
 	r := h.SetupRouter()
 
 	addr := ":" + strconv.Itoa(cfg.Port)
