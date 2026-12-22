@@ -93,7 +93,7 @@ Handlers report failures as `{"error": "<message>"}`:
   be fetched or yielded no article (details logged server-side only)
 
 Three cases return the status with an empty body instead: unknown routes
-(404), CORS origin rejection (403), and panic recovery (500).
+(404), cross-origin write rejection (403), and panic recovery (500).
 
 ## Status codes
 

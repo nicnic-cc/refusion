@@ -240,27 +240,27 @@ func (h *Handler) configureTrustedProxies(r *gin.Engine) error {
 }
 
 func (h *Handler) corsMiddleware() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		origin := strings.TrimSpace(c.Request.Header.Get("Origin"))
-		// Same-origin form posts send "Origin: null" under Referrer-Policy: no-referrer;
-		// browsers set Sec-Fetch-Site and pages cannot forge it, and it is not a CORS request.
-		sameOrigin := c.Request.Header.Get("Sec-Fetch-Site") == "same-origin"
-		if origin != "" && !sameOrigin {
-			if !h.isOriginAllowed(origin) {
-				c.AbortWithStatus(http.StatusForbidden)
-				return
-			}
-			c.Writer.Header().Set("Access-Control-Allow-Origin", origin)
-			c.Writer.Header().Set("Vary", "Origin")
-			c.Writer.Header().Set("Access-Control-Allow-Credentials", "true")
-		} else {
-			c.Writer.Header().Set("Access-Control-Allow-Origin", "*")
-		}
-		c.Writer.Header().Set("Access-Control-Allow-Headers", "Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization, accept, origin, Cache-Control, X-Requested-With")
-		c.Writer.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS, GET, PUT, PATCH, DELETE")
+	allowedOrigins, crossOrigin := h.corsPolicy()
 
-		if c.Request.Method == "OPTIONS" {
-			c.AbortWithStatus(204)
+	return func(c *gin.Context) {
+		// Browsers need CORS headers to expose a cross-origin response.
+		if origin := normalizeOrigin(c.Request.Header.Get("Origin")); origin != "" && allowedOrigins[origin] {
+			header := c.Writer.Header()
+			header.Set("Access-Control-Allow-Origin", origin)
+			header.Set("Vary", "Origin")
+			header.Set("Access-Control-Allow-Credentials", "true")
+			header.Set("Access-Control-Allow-Headers", "Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization, accept, origin, Cache-Control, X-Requested-With")
+			header.Set("Access-Control-Allow-Methods", "POST, OPTIONS, GET, PUT, PATCH, DELETE")
+		}
+
+		// The browser may send a write without waiting for CORS headers.
+		if err := crossOrigin.Check(c.Request); err != nil {
+			c.AbortWithStatus(http.StatusForbidden)
+			return
+		}
+
+		if c.Request.Method == http.MethodOptions {
+			c.AbortWithStatus(http.StatusNoContent)
 			return
 		}
 
@@ -268,24 +268,25 @@ func (h *Handler) corsMiddleware() gin.HandlerFunc {
 	}
 }
 
-func (h *Handler) isOriginAllowed(origin string) bool {
+// Normalize entries to match browser origins. Warn and ignore invalid entries
+// so a leftover wildcard grants no access and does not prevent startup.
+func (h *Handler) corsPolicy() (map[string]bool, *http.CrossOriginProtection) {
+	allowed := make(map[string]bool)
+	crossOrigin := http.NewCrossOriginProtection()
 	if h.config == nil {
-		return true
+		return allowed, crossOrigin
 	}
 
-	if len(h.config.CORSAllowedOrigins) == 0 {
-		return true
-	}
-
-	normalizedOrigin := normalizeOrigin(origin)
-	for _, allowed := range h.config.CORSAllowedOrigins {
-		normalizedAllowed := normalizeOrigin(allowed)
-		if normalizedAllowed == "*" || normalizedAllowed == normalizedOrigin {
-			return true
+	for _, origin := range h.config.CORSAllowedOrigins {
+		normalized := normalizeOrigin(origin)
+		if err := crossOrigin.AddTrustedOrigin(normalized); err != nil {
+			slog.Warn("ignoring invalid CORS allowed origin", "origin", origin, "error", err)
+			continue
 		}
+		allowed[normalized] = true
 	}
 
-	return false
+	return allowed, crossOrigin
 }
 
 func normalizeOrigin(origin string) string {

@@ -44,9 +44,10 @@ The iframe always loads our own route (`GET /items/:id/page`,
 - The CSS editor's preview POSTs its unsaved draft (`css` form field) to the
   same route from a hidden form targeting the preview iframe, not `?css=`:
   encoded CSS in a URL hits proxy request-line limits (nginx: 8 KB). GET
-  uses stored CSS only. Under the app's `no-referrer` policy that form POST
-  carries `Origin: null`, so `corsMiddleware` lets `Sec-Fetch-Site:
-  same-origin` past the `FUSION_CORS_ALLOWED_ORIGINS` check.
+  uses stored CSS only. The app's `no-referrer` policy makes the preview
+  POST carry `Origin: null`. Go's `http.CrossOriginProtection` uses
+  `Sec-Fetch-Site: same-origin` to accept the form POST without adding
+  `null` to the CORS allowlist.
 - Accepted cost: script-heavy sites may break in the opaque origin.
 - The iframe is invisible (`opacity-0`) over the app's background until its
   `load` event (2026-12-15). Theming only the iframe's background still showed

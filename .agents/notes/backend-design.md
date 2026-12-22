@@ -217,7 +217,12 @@ How the pull finds an item's own page on the feed's site: see
   address again at connect time (DNS rebinding) and on every redirect, and
   caps redirects; a configured proxy is trusted. Feed bodies are capped in
   `pull/parser.go`.
-- CORS allowlist via `FUSION_CORS_ALLOWED_ORIGINS`
+- Cross-origin reads require CORS response headers before browsers can expose
+  the response. Cross-origin writes also need a request check because some
+  writes need no preflight. Both use the same allowlist.
+- If the frontend uses a separate origin, list it in
+  `FUSION_CORS_ALLOWED_ORIGINS` before upgrading. Replace any wildcard with
+  the specific origins you trust.
 - Trusted proxy list via `FUSION_TRUSTED_PROXIES`
 - Web page view: pages run sandboxed in an opaque origin, see
   [article-views.md](article-views.md#web-page).
