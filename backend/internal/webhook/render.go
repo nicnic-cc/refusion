@@ -3,6 +3,7 @@ package webhook
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"mime"
@@ -251,26 +252,24 @@ var helperFuncs = template.FuncMap{
 	"raw":      rawFunc,
 }
 
-// rawString marks a value the owner chose to print unescaped, such as a
-// server address kept in a secret and printed in the URL. Only the
-// outermost pipe step counts: a helper after raw returns a plain string,
-// which is escaped again.
-type rawString string
+// rawFunc prints a value the owner chose to leave unescaped, such as a
+// server address kept in a secret and printed in the URL. What makes it raw
+// is its place as the last pipe step, which addEscaper reads from the parse
+// tree. A returned marker type would leak through default, or and with into
+// a later step that the owner never meant to be raw.
+func rawFunc(v any) string { return stringify(v) }
 
-func rawFunc(v any) rawString { return rawString(stringify(v)) }
+// rawEscFunc is appended instead of escFunc after a pipe that ends in raw.
+const rawEscFunc = "_refusion_raw"
 
 // parsePart parses one part and appends the escaper to every printing
 // action, the way html/template does. Literal template text is never touched,
 // so the owner can write JSON punctuation or a URL's own `?` and `&`.
 func parsePart(name, src string, esc func(string) string, secrets map[string]bool) (*template.Template, error) {
-	funcs := template.FuncMap{escFunc: func(args ...any) string {
-		if len(args) == 1 {
-			if r, ok := args[0].(rawString); ok {
-				return string(r)
-			}
-		}
-		return esc(stringify(args...))
-	}}
+	funcs := template.FuncMap{
+		escFunc:    func(args ...any) string { return esc(stringify(args...)) },
+		rawEscFunc: func(args ...any) string { return stringify(args...) },
+	}
 	t, err := template.New(name).
 		Option("missingkey=zero").
 		Funcs(helperFuncs).
@@ -285,82 +284,158 @@ func parsePart(name, src string, esc func(string) string, secrets map[string]boo
 		if sub.Tree == nil {
 			continue
 		}
-		if name := undeclaredSecret(sub.Tree.Root, secrets); name != "" {
-			return nil, fmt.Errorf("secret %q is not declared", name)
+		if err := (secretCheck{secrets}).node(sub.Tree.Root, false); err != nil {
+			return nil, err
 		}
 		addEscaper(sub.Tree.Root)
 	}
 	return t, nil
 }
 
-// undeclaredSecret returns the first .secrets.<name> in the tree whose name
-// is not declared. Other missing keys still print nothing (missingkey=zero),
-// but a misspelt secret would quietly send an empty token.
-func undeclaredSecret(n parse.Node, secrets map[string]bool) string {
-	check := func(ident []string) string {
-		if len(ident) >= 2 && ident[0] == "secrets" && !secrets[ident[1]] {
-			return ident[1]
-		}
-		return ""
+// secretCheck finds reads of .secrets whose name is not declared. Other
+// missing keys still print nothing (missingkey=zero), but a misspelt secret
+// would quietly send an empty token. A read that names no secret, such as
+// range over .secrets or passing the whole map on, is refused too, because
+// the check could not see which name it ends up reading.
+type secretCheck struct{ declared map[string]bool }
+
+var errSecretsByName = errors.New(`read secrets by name, as .secrets.<name> or index .secrets "<name>"`)
+
+func (c secretCheck) name(name string) error {
+	if !c.declared[name] {
+		return fmt.Errorf("secret %q is not declared", name)
 	}
+	return nil
+}
+
+// isMap reports whether n is the whole secrets map. dot says whether dot is
+// the secrets map, inside {{with .secrets}}.
+func (c secretCheck) isMap(n parse.Node, dot bool) bool {
+	switch n := n.(type) {
+	case *parse.FieldNode:
+		return !dot && len(n.Ident) == 1 && n.Ident[0] == "secrets"
+	case *parse.VariableNode:
+		return len(n.Ident) == 2 && n.Ident[0] == "$" && n.Ident[1] == "secrets"
+	case *parse.DotNode:
+		return dot
+	}
+	return false
+}
+
+// pipeIsMap reports whether a pipe is nothing but the secrets map.
+func (c secretCheck) pipeIsMap(p *parse.PipeNode, dot bool) bool {
+	return p != nil && len(p.Decl) == 0 && len(p.Cmds) == 1 &&
+		len(p.Cmds[0].Args) == 1 && c.isMap(p.Cmds[0].Args[0], dot)
+}
+
+func (c secretCheck) node(n parse.Node, dot bool) error {
 	switch n := n.(type) {
 	case *parse.ListNode:
 		if n == nil {
-			return ""
+			return nil
 		}
-		for _, c := range n.Nodes {
-			if name := undeclaredSecret(c, secrets); name != "" {
-				return name
+		for _, child := range n.Nodes {
+			if err := c.node(child, dot); err != nil {
+				return err
 			}
 		}
 	case *parse.ActionNode:
-		return undeclaredSecret(n.Pipe, secrets)
+		return c.node(n.Pipe, dot)
 	case *parse.PipeNode:
 		if n == nil {
-			return ""
+			return nil
 		}
-		for _, c := range n.Cmds {
-			if name := undeclaredSecret(c, secrets); name != "" {
-				return name
+		for _, cmd := range n.Cmds {
+			if err := c.node(cmd, dot); err != nil {
+				return err
 			}
 		}
 	case *parse.CommandNode:
-		for _, a := range n.Args {
-			if name := undeclaredSecret(a, secrets); name != "" {
-				return name
+		args := n.Args
+		if len(args) >= 2 && isIdent(args[0], "index") && c.isMap(args[1], dot) {
+			key, ok := nodeAt(args, 2).(*parse.StringNode)
+			if !ok {
+				return errSecretsByName
+			}
+			if err := c.name(key.Text); err != nil {
+				return err
+			}
+			args = args[3:]
+		}
+		for _, a := range args {
+			if err := c.node(a, dot); err != nil {
+				return err
 			}
 		}
 	case *parse.FieldNode:
-		return check(n.Ident)
+		if dot {
+			return c.name(n.Ident[0])
+		}
+		return c.path(n.Ident)
 	case *parse.VariableNode:
-		// $.secrets.<name> reaches the same map from inside with or range.
 		if len(n.Ident) > 0 && n.Ident[0] == "$" {
-			return check(n.Ident[1:])
+			return c.path(n.Ident[1:])
+		}
+	case *parse.DotNode:
+		if dot {
+			return errSecretsByName
 		}
 	case *parse.ChainNode:
-		return undeclaredSecret(n.Node, secrets)
+		if c.isMap(n.Node, dot) && len(n.Field) > 0 {
+			return c.name(n.Field[0])
+		}
+		return c.node(n.Node, dot)
 	case *parse.IfNode:
-		return firstUndeclared(secrets, n.Pipe, n.List, n.ElseList)
+		return c.branch(n.Pipe, n.List, n.ElseList, dot, dot)
 	case *parse.RangeNode:
-		return firstUndeclared(secrets, n.Pipe, n.List, n.ElseList)
+		return c.branch(n.Pipe, n.List, n.ElseList, false, dot)
 	case *parse.WithNode:
-		return firstUndeclared(secrets, n.Pipe, n.List, n.ElseList)
+		if c.pipeIsMap(n.Pipe, dot) {
+			if err := c.node(n.List, true); err != nil {
+				return err
+			}
+			return c.node(n.ElseList, dot)
+		}
+		return c.branch(n.Pipe, n.List, n.ElseList, false, dot)
 	case *parse.TemplateNode:
-		return undeclaredSecret(n.Pipe, secrets)
+		return c.node(n.Pipe, dot)
 	}
-	return ""
+	return nil
 }
 
-func firstUndeclared(secrets map[string]bool, pipe *parse.PipeNode, lists ...*parse.ListNode) string {
-	if name := undeclaredSecret(pipe, secrets); name != "" {
-		return name
+// path checks a field path read from the root, such as .secrets.token.
+func (c secretCheck) path(ident []string) error {
+	if len(ident) == 0 || ident[0] != "secrets" {
+		return nil
 	}
-	for _, l := range lists {
-		if name := undeclaredSecret(l, secrets); name != "" {
-			return name
-		}
+	if len(ident) == 1 {
+		return errSecretsByName
 	}
-	return ""
+	return c.name(ident[1])
+}
+
+// branch checks an if, range or with. listDot is whether dot is the secrets
+// map inside its body, elseDot inside its else.
+func (c secretCheck) branch(pipe *parse.PipeNode, list, elseList *parse.ListNode, listDot, elseDot bool) error {
+	if err := c.node(pipe, elseDot); err != nil {
+		return err
+	}
+	if err := c.node(list, listDot); err != nil {
+		return err
+	}
+	return c.node(elseList, elseDot)
+}
+
+func isIdent(n parse.Node, name string) bool {
+	id, ok := n.(*parse.IdentifierNode)
+	return ok && id.Ident == name
+}
+
+func nodeAt(nodes []parse.Node, i int) parse.Node {
+	if i < len(nodes) {
+		return nodes[i]
+	}
+	return nil
 }
 
 func addEscaper(n parse.Node) {
@@ -377,10 +452,14 @@ func addEscaper(n parse.Node) {
 		if len(n.Pipe.Decl) > 0 {
 			return
 		}
+		esc := escFunc
+		if last := n.Pipe.Cmds[len(n.Pipe.Cmds)-1]; len(last.Args) > 0 && isIdent(last.Args[0], "raw") {
+			esc = rawEscFunc
+		}
 		n.Pipe.Cmds = append(n.Pipe.Cmds, &parse.CommandNode{
 			NodeType: parse.NodeCommand,
 			Pos:      n.Pos,
-			Args:     []parse.Node{parse.NewIdentifier(escFunc).SetPos(n.Pos)},
+			Args:     []parse.Node{parse.NewIdentifier(esc).SetPos(n.Pos)},
 		})
 	case *parse.IfNode:
 		addEscaper(n.List)
@@ -416,8 +495,15 @@ func escURL(s string) string {
 	return strings.ReplaceAll(url.QueryEscape(s), "+", "%20")
 }
 
+// escHeader drops every control byte but tab. CR and LF would add a header,
+// and net/http refuses a request whose header holds any other one.
 func escHeader(s string) string {
-	return strings.NewReplacer("\r", "", "\n", "").Replace(s)
+	return strings.Map(func(r rune) rune {
+		if (r < 0x20 && r != '\t') || r == 0x7f {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 func escNone(s string) string { return s }

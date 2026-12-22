@@ -27,6 +27,11 @@ Why webhook requests are rendered the way they are. Code:
   (`https%3A%2F%2F`). Only the last pipe step counts, so a helper after
   `raw` gets escaped again. Rejected: never escaping `.secrets`, because a
   secret inside a JSON body still needs JSON escaping.
+- The parse tree decides what is raw: an action whose last step is `raw`.
+  Rejected: a marked string type, which `default`, `or` and `with` passed
+  on unchanged into a later step.
+- Header values lose every control byte but tab. CR and LF would add a
+  header, and `net/http` refuses the whole request for any other one.
 - A missing key prints nothing, not `<no value>`, so `default` can replace
   it, instead of the words "no value" in a notification. `.secrets` is the
   exception, see Named secrets.
@@ -146,7 +151,7 @@ Code: `frontend/src/routes/webhooks.lazy.tsx`, `frontend/src/components/webhook/
 
 ## Named secrets
 
-Code: `undeclaredSecret` in `backend/internal/webhook/render.go`,
+Code: `secretCheck` in `backend/internal/webhook/render.go`,
 `webhookSecretName` in `backend/internal/store/webhook.go`.
 
 - 2026-12-22 (user): no bundled receivers, because Generic JSON already
@@ -161,6 +166,9 @@ Code: `undeclaredSecret` in `backend/internal/webhook/render.go`,
   keeps `missingkey=zero`, but a misspelt secret would quietly send an
   empty token and look like a receiver fault. The check walks the parse
   tree, so preview, test, save and dispatch all apply it.
+- The check follows `{{with .secrets}}` and `index .secrets "<name>"`. Any
+  other use of the whole map, such as `range` or passing it on, fails to
+  parse, because the check could not tell which name it reads.
 - Debug logs print rendered bodies, so a Debug log holds any secret placed
   in a body.
 - The list shows the URL's host only, because topics and keys sit in the
