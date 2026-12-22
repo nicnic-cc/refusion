@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -37,6 +38,10 @@ var defaultRetryDelays = []time.Duration{5 * time.Second, 30 * time.Second, 2 * 
 type Send struct {
 	Request       Request
 	SigningSecret string
+	// dropped is closed once the dispatcher dropped the webhook. Enqueue
+	// checks it under the sender's lock, so a pull's send that raced with
+	// Reload cannot start a queue after Drop removed it.
+	dropped <-chan struct{}
 }
 
 // ResultFunc receives the outcome of each send after its last try.
@@ -104,6 +109,12 @@ func NewSender(allowPrivate bool, onResult ResultFunc) (*Sender, error) {
 func (s *Sender) Enqueue(webhookID int64, send Send) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	select {
+	case <-send.dropped:
+		return false
+	default:
+	}
 
 	q, ok := s.queues[webhookID]
 	if !ok {
@@ -241,7 +252,9 @@ func (s *Sender) do(ctx context.Context, send Send) attemptResult {
 	r := send.Request
 	req, err := http.NewRequestWithContext(ctx, r.Method, r.URL, strings.NewReader(r.Body))
 	if err != nil {
-		return attemptResult{err: fmt.Errorf("build request: %w", err)}
+		// A URL that fails to parse is quoted whole in the error, token
+		// included.
+		return attemptResult{err: fmt.Errorf("build request: %w", stripURL(err))}
 	}
 	httpc.SetDefaultHeaders(req)
 	seen := make(map[string]bool, len(r.Headers))
@@ -329,6 +342,11 @@ func parseRetryAfter(value string, now time.Time) time.Duration {
 	if seconds, err := strconv.ParseInt(value, 10, 64); err == nil {
 		if seconds <= 0 {
 			return 0
+		}
+		// time.Duration wraps negative past about 292 years, which would
+		// slip under maxRetryAfter.
+		if seconds > math.MaxInt64/int64(time.Second) {
+			return math.MaxInt64
 		}
 		return time.Duration(seconds) * time.Second
 	}

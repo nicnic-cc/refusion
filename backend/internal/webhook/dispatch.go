@@ -38,6 +38,9 @@ type Dispatcher struct {
 	publicURL string
 	logger    *slog.Logger
 
+	// reloadMu keeps two Reloads from installing their store reads out of
+	// order. It is apart from mu so a Reload never waits for a pull.
+	reloadMu sync.Mutex
 	mu       sync.RWMutex
 	webhooks []*activeWebhook
 }
@@ -48,6 +51,18 @@ type activeWebhook struct {
 	matcher  *filter.Matcher // nil sends every article in scope
 	feedIDs  map[int64]bool
 	groupIDs map[int64]bool
+	// dropped is closed when Reload no longer finds the webhook enabled, so
+	// a Dispatch that took its list before stops sending to it.
+	dropped chan struct{}
+}
+
+func (w *activeWebhook) isDropped() bool {
+	select {
+	case <-w.dropped:
+		return true
+	default:
+		return false
+	}
 }
 
 func (w *activeWebhook) covers(feed *model.Feed) bool {
@@ -72,6 +87,9 @@ func NewDispatcher(st *store.Store, queue Queue, publicURL string) (*Dispatcher,
 // created, edited, enabled, disabled or deleted. A webhook that is no longer
 // enabled has its waiting sends dropped.
 func (d *Dispatcher) Reload() error {
+	d.reloadMu.Lock()
+	defer d.reloadMu.Unlock()
+
 	hooks, err := d.store.ListEnabledWebhooks()
 	if err != nil {
 		return err
@@ -101,6 +119,8 @@ func (d *Dispatcher) Reload() error {
 
 	for _, w := range previous {
 		if !keep[w.hook.ID] {
+			// Closed before Drop, so an Enqueue that starts after Drop sees it.
+			close(w.dropped)
 			d.queue.Drop(w.hook.ID)
 		}
 	}
@@ -129,6 +149,7 @@ func newActiveWebhook(h *model.Webhook) (*activeWebhook, error) {
 		request:  compiled,
 		feedIDs:  map[int64]bool{},
 		groupIDs: map[int64]bool{},
+		dropped:  make(chan struct{}),
 	}
 	if h.Conditions != nil && len(h.Conditions.Conditions) > 0 {
 		rule := *h.Conditions
@@ -202,6 +223,9 @@ func (d *Dispatcher) Dispatch(feed *model.Feed, items []*model.Item) {
 		}
 		in.Item = NewItem(it)
 		for _, w := range hooks {
+			if w.isDropped() {
+				continue
+			}
 			if w.matcher != nil && w.matcher.Hidden(store.NewFilterItem(w.matcher, it.Title, it.Link, it.Content)) {
 				continue
 			}
@@ -211,7 +235,7 @@ func (d *Dispatcher) Dispatch(feed *model.Feed, items []*model.Item) {
 				d.logger.Warn("webhook render failed", "webhook_id", w.hook.ID, "item_id", it.ID, "error", err)
 				continue
 			}
-			d.queue.Enqueue(w.hook.ID, Send{Request: req, SigningSecret: w.hook.SigningSecret})
+			d.queue.Enqueue(w.hook.ID, Send{Request: req, SigningSecret: w.hook.SigningSecret, dropped: w.dropped})
 		}
 	}
 }

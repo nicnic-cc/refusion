@@ -53,13 +53,14 @@ Code: `backend/internal/webhook/sender.go`.
   `ValidateRequestURL`. It sees the resolved address, so it covers both a
   typed LAN address and a name that resolves to one.
 - Logs and stored errors carry the host only, never the full URL or header
-  values. ntfy topics and Apprise keys sit in the URL path.
+  values. ntfy topics and Apprise keys sit in the URL path. Go quotes the
+  whole URL in both parse and client errors, so both go through `stripURL`.
 - 2026-12-21 (agent): a header that renders empty is not sent, so an
   optional token can be written as `{{with .secrets.token}}Bearer {{.}}{{end}}`.
 - A 429 waits for the longer of the retry delay and `Retry-After`.
 - 2026-12-21 (user): a `Retry-After` over 10 minutes fails the send at once.
   A long wait holds the webhook's queue, and past 1000 waiting sends new ones
-  are dropped.
+  are dropped. A value too large for a `time.Duration` counts as over.
 - A dropped queue cancels its send in flight and reports no result, since
   the webhook is disabled or gone.
 
@@ -83,6 +84,13 @@ Code: `backend/internal/webhook/dispatch.go`, `backend/internal/pull/webhook.go`
 - Enabled webhooks are parsed once and kept in memory. The API must call
   `Dispatcher.Reload` after each change. Reload drops the queue of a webhook
   that is no longer enabled.
+- A pull in progress holds its own list of webhooks, so Reload also closes
+  the dropped webhook's `dropped` channel. Each send carries it, and the
+  sender's `Enqueue` checks it under its lock, so no queue starts after the
+  drop. Rejected: holding the dispatcher's lock for the whole pull, which
+  makes every API change wait for a slow pull.
+- Reloads run one at a time, so an older store read never replaces a newer
+  one.
 - 2026-12-20 (user): `FUSION_ALLOW_PRIVATE_WEBHOOKS` is apart from
   `FUSION_ALLOW_PRIVATE_FEEDS`, because a webhook sends data out.
 
