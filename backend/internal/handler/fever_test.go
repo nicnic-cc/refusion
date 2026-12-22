@@ -72,6 +72,36 @@ func feverRequestBody(apiKey string, extra url.Values) string {
 	return values.Encode()
 }
 
+func TestFeverMultipartAuth(t *testing.T) {
+	h, _ := newFeverTestHandler(t)
+	r := h.SetupRouter()
+	for _, tt := range []struct {
+		name string
+		key  string
+		auth int
+	}{
+		{name: "correct key", key: deriveFeverAPIKey("fusion", "secret"), auth: 1},
+		{name: "wrong key", key: "wrong", auth: 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			body, contentType := multipartFormBody(t, url.Values{"api_key": {tt.key}})
+			w := performRequest(r, http.MethodPost, "/fever?api", body, map[string]string{"Content-Type": contentType})
+			if w.Code != http.StatusOK {
+				t.Fatalf("expected status 200, got %d: %s", w.Code, w.Body)
+			}
+			var payload struct {
+				Auth *int `json:"auth"`
+			}
+			if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
+				t.Fatal(err)
+			}
+			if payload.Auth == nil || *payload.Auth != tt.auth {
+				t.Fatalf("expected auth=%d, got %s", tt.auth, w.Body)
+			}
+		})
+	}
+}
+
 func TestFeverAuthFailure(t *testing.T) {
 	h, _ := newFeverTestHandler(t)
 

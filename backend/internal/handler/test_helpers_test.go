@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -25,6 +27,24 @@ func mustJSONBody(t *testing.T, payload any) *bytes.Reader {
 	}
 
 	return bytes.NewReader(body)
+}
+
+func multipartFormBody(t *testing.T, values url.Values) (*bytes.Buffer, string) {
+	t.Helper()
+
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	for key, vals := range values {
+		for _, val := range vals {
+			if err := w.WriteField(key, val); err != nil {
+				t.Fatalf("write multipart field %q: %v", key, err)
+			}
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatalf("close multipart body: %v", err)
+	}
+	return &buf, w.FormDataContentType()
 }
 
 func performRequest(

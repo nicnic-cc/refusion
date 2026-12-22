@@ -8,7 +8,8 @@ refusion provides a Fever-compatible endpoint for third-party RSS clients such a
 - `POST /fever/`
 - `POST /fever.php`
 
-Request body format is `application/x-www-form-urlencoded`.
+Fever accepts URL-encoded and multipart forms because some clients use
+multipart for login. The handler caps both formats before it checks the key.
 
 ## Authentication
 
@@ -33,7 +34,7 @@ Client setup for people, with the md5 commands and a curl login check:
 Read APIs:
 
 - `groups=1` -> `groups`, `feeds_groups`
-- `feeds=1` -> `feeds`
+- `feeds=1` -> `feeds`, `feeds_groups`
 - `favicons=1` -> `favicons` (placeholder payload)
 - `items=1` (+ `since_id`, `max_id`, `with_ids`) -> `items`
 - `unread_item_ids=1` -> CSV item IDs
