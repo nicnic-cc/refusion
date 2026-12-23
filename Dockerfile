@@ -1,6 +1,30 @@
-FROM alpine:3.24.3
-ARG TARGETOS=linux
+# Both build stages run on the build platform: the frontend is
+# platform-neutral and Go cross-compiles, so only the final stage needs QEMU.
+FROM --platform=$BUILDPLATFORM node:24-alpine AS frontend
+ARG APP_VERSION
+WORKDIR /src/frontend
+RUN corepack enable
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY frontend/ ./
+RUN APP_VERSION=${APP_VERSION} pnpm run build
+
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS backend
+ARG TARGETOS
 ARG TARGETARCH
+ARG APP_VERSION=dev
+WORKDIR /src/backend
+COPY backend/go.mod backend/go.sum ./
+RUN go mod download
+COPY backend/ ./
+COPY --from=frontend /src/frontend/dist/ ./internal/web/dist/
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build \
+      -trimpath \
+      -ldflags "-X main.version=${APP_VERSION} -extldflags \"-static\"" \
+      -o /out/refusion \
+      ./cmd/fusion
+
+FROM alpine:3.24.3
 LABEL org.opencontainers.image.source="https://github.com/nicnic-cc/refusion"
 
 RUN apk add --no-cache su-exec && \
@@ -8,7 +32,7 @@ RUN apk add --no-cache su-exec && \
     mkdir -p /data && chown -R fusion:fusion /data
 
 WORKDIR /fusion
-COPY --chown=fusion:fusion --chmod=755 build/refusion-${TARGETOS}-${TARGETARCH} ./refusion
+COPY --from=backend --chown=fusion:fusion --chmod=755 /out/refusion ./refusion
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 EXPOSE 8080
 VOLUME ["/data"]

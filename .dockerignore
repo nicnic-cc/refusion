@@ -1,6 +1,14 @@
 *
 !Dockerfile
 !.dockerignore
-!build/
-!build/**
 !docker-entrypoint.sh
+!backend/
+!frontend/
+
+# Patterns without **/ match only at the root, so these reach into the trees above.
+**/node_modules
+**/dist
+**/.env*
+**/*.db
+**/*.db-*
+backend/fusion
