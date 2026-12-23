@@ -73,46 +73,6 @@ build_backend() {
   )
 }
 
-release() {
-  echo "building release artifacts"
-  rm -rf ./dist
-  mkdir -p ./dist
-
-  build_frontend
-
-  platforms="linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64"
-
-  for platform in $platforms; do
-    os=${platform%/*}
-    arch=${platform#*/}
-    echo "--- building ${os}/${arch} ---"
-
-    bin_name="${app_name}"
-    if [ "$os" = "windows" ]; then
-      bin_name="${app_name}.exe"
-    fi
-
-    build_backend "$os" "$arch" "./dist/${bin_name}"
-
-    if [ "$os" = "linux" ]; then
-      cp "./dist/${bin_name}" "./dist/${app_name}-linux-${arch}"
-    fi
-
-    archive="${app_name}_${os}_${arch}.zip"
-    zip -j "./dist/${archive}" "./dist/${bin_name}" LICENSE* README* || \
-      zip -j "./dist/${archive}" "./dist/${bin_name}"
-    rm "./dist/${bin_name}"
-  done
-
-  (
-    cd ./dist
-    sha256sum ./*.zip ./${app_name}-linux-* > checksums.txt
-  )
-
-  echo "release artifacts:"
-  ls -lh ./dist/
-}
-
 build() {
   test_backend
   build_frontend
@@ -131,7 +91,6 @@ Commands:
   build-backend [os] [arch] [output]
                            Build backend binary
   build                    Run backend tests and build all
-  release                  Build release archives and checksums
 EOF
 }
 
@@ -153,9 +112,6 @@ case "${1:-}" in
   ;;
 "build")
   build
-  ;;
-"release")
-  release
   ;;
 *)
   usage

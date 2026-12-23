@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # never cancel mid-run: a killed `gh release create`/upload leaves partial assets
+  # never cancel mid-run: a killed `gh release create` can leave a half-made draft
   cancel-in-progress: false
 
 jobs:
@@ -20,20 +20,33 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
       - name: Set up toolchains
         uses: ./.github/actions/setup-toolchains
         with:
           setup-node: "true"
       - name: Test
         run: ./scripts.sh test
-      - name: Build release artifacts
-        run: ./scripts.sh release
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: amd64,arm64
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      # Build-only: a broken image fails here, before a draft exists to publish.
+      # The cache it writes makes the publish build in docker.yml fast.
+      - name: Build image (no push)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: false
+          build-args: |
+            APP_VERSION=${{ github.ref_name }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
       - name: Create GitHub Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tag="${GITHUB_REF_NAME}"
           gh release view "$tag" || gh release create "$tag" --draft --generate-notes
-          gh release upload "$tag" ./dist/*.zip ./dist/refusion-linux-* ./dist/checksums.txt --clobber

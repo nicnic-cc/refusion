@@ -15,7 +15,7 @@ assignees: ""
 ## Environment
 
 - refusion version:
-- Deployment type: (Docker / binary / source)
+- Deployment type: (Docker / source)
 - OS:
 - Browser and version (if frontend issue):
 - Reverse proxy (if any):

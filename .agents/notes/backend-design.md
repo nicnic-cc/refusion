@@ -20,8 +20,8 @@ Both services share the same SQLite store.
 Dependencies live in `backend/go.mod` — do not restate them here. The
 choices that are not obvious from the file list:
 
-- Pure-Go SQLite driver (`modernc.org/sqlite`) so releases are
-  `CGO_ENABLED=0` static binaries (see `scripts.sh`).
+- Pure-Go SQLite driver (`modernc.org/sqlite`) so the backend builds as a
+  `CGO_ENABLED=0` static binary and cross-compiles for arm64 (see `Dockerfile`).
 - Explicit SQL with named parameters, no ORM.
 - Feed scheduling math is a pure package (`pullpolicy`) so it can be
   tested without a store or clock.

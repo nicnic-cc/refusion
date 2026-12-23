@@ -165,7 +165,7 @@ A few things here work the way [yarr](https://github.com/nkanaev/yarr) does them
 
 ### Installation
 
-Run the Docker image or a release binary. See [`docs/install.md`](./docs/install.md) for both, plus HTTPS, backups and moving over from Fusion. To build it yourself, see [Development](#development).
+Run the Docker image. See [`docs/install.md`](./docs/install.md) for it, plus HTTPS, backups and moving over from Fusion. To build it yourself, see [Development](#development).
 
 ### Configuration
 

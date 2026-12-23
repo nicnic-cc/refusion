@@ -1,6 +1,6 @@
 # Install
 
-refusion is one program and one SQLite file. Run it as a Docker image or as a plain binary. For a password login, set the password or its file path. See [`.env.example`](../.env.example) for settings, including OIDC.
+refusion is one program and one SQLite file. Run it as a Docker image. For a password login, set the password or its file path. See [`.env.example`](../.env.example) for settings, including OIDC.
 
 Use the file settings with Docker secrets or systemd credentials to keep secret values out of the process environment. Make the files readable by the app's user. Unset the corresponding plain variables before you switch.
 
@@ -41,41 +41,6 @@ docker compose up -d
 The database is `/data/fusion.db` in the container (the `fusion` name stays so a Fusion volume works as it is). Keep `/data` on a volume, or the database goes when the container is removed.
 
 The app runs as user 1000, not root. A named volume needs nothing. If you bind-mount a folder (`-v /srv/refusion:/data`), the first start changes that folder's owner to 1000. With `FUSION_DB_PATH` outside `/data`, it changes only the database folder and files, and where root may not change owners (NFS with root_squash) it prints a warning and starts anyway. To run with `--cap-drop ALL`, add `--user 1000:1000`: the switch from root to user 1000 needs the SETUID and SETGID capabilities. With `--user` the start skips that owner change, so the volume or folder must already be owned by 1000.
-
-## Binary
-
-Release zips for macOS, Linux and Windows (amd64 and arm64) are on the [releases page](https://github.com/nicnic-cc/refusion/releases). Each holds the `refusion` program (`refusion.exe` on Windows), the license and the README. Download the zip for your platform and `checksums.txt`, then check the zip. On Linux:
-
-```shell
-curl -LO https://github.com/nicnic-cc/refusion/releases/latest/download/refusion_linux_amd64.zip
-curl -LO https://github.com/nicnic-cc/refusion/releases/latest/download/checksums.txt
-sha256sum -c --ignore-missing checksums.txt
-```
-
-On macOS (here Apple silicon; use `darwin_amd64` for Intel), the same with `shasum`:
-
-```shell
-curl -LO https://github.com/nicnic-cc/refusion/releases/latest/download/refusion_darwin_arm64.zip
-curl -LO https://github.com/nicnic-cc/refusion/releases/latest/download/checksums.txt
-shasum -a 256 -c --ignore-missing checksums.txt
-```
-
-The check prints `OK` for the zip. Then unzip and run it from the folder where you want the data:
-
-```shell
-unzip refusion_darwin_arm64.zip
-FUSION_PASSWORD=change-me ./refusion
-```
-
-It listens on port 8080 (`FUSION_PORT`) and keeps the database as `fusion.db`, with `-wal` and `-shm` files beside it, in the folder you started it from (`FUSION_DB_PATH` moves it). It does not run in the background by itself; use systemd, launchd or similar for that. On Windows, set the variables in your shell and run `refusion.exe`.
-
-macOS blocks a program downloaded in a browser: the download is marked as quarantined and the program is not notarized, so it is killed or refused on start. Clear the mark once, on the unzipped program:
-
-```shell
-xattr -d com.apple.quarantine refusion
-```
-
-A download with `curl`, as above, is not marked and needs no such step.
 
 ## Deploying
 
@@ -139,7 +104,6 @@ Upgrading replaces the program, and the new version migrates the database when i
   ```
 
   Then run the same `docker run` command again. With compose: `docker compose pull && docker compose up -d`.
-- **Binary:** stop it, replace the `refusion` program with the one from the new zip, start it in the same folder.
 
 ## Moving from Fusion
 
