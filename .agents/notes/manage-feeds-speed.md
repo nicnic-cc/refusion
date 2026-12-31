@@ -19,3 +19,14 @@ Base runs drift ~20 ms between sessions, so compare within one run.
   arrived and every row's filter control redrew.
 - **Not the server:** `/feeds` ~100 ms and `/filters/hidden-counts`
   ~60 ms, and neither blocks the first draw. No index work was done.
+
+## Virtualization benchmark (2026-12-31)
+
+200 feeds across 10 groups (one 120-feed group), 1440×900 viewport,
+production build, headless Chromium, sidebar menu click to first feed
+paint (`2×rAF`):
+
+- **1× CPU:** Visit 1 (cold) 629 → 341 ms, Visit 2 (warm) 708 → 255 ms.
+- **4× CPU:** Visit 1 (cold) 2,108 → 839 ms, Visit 2 (warm) 2,578 → 729 ms.
+- **DOM (`<main>`):** 5,579 → 550 nodes, 838 → 80 SVGs, 687 → 66 buttons.
+- **Mounted feed rows:** 15 on initial open, max 25 scrolling end to end.

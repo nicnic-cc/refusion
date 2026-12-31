@@ -85,7 +85,7 @@ function formatLastChecked(feed: Feed, t: FeedGroupCardProps["t"]) {
     : t("common.unknown");
 }
 
-interface FeedRowProps {
+export interface FeedRowProps {
   feed: Feed;
   filter?: FeedFilter;
   counts?: HiddenCounts;
@@ -103,7 +103,7 @@ interface FeedRowProps {
   t: FeedGroupCardProps["t"];
 }
 
-const FeedRow = memo(function FeedRow({
+export const FeedRow = memo(function FeedRow({
   feed,
   filter,
   counts,
@@ -239,6 +239,218 @@ const FeedRow = memo(function FeedRow({
   );
 });
 
+export interface FeedGroupHeaderProps {
+  group: Group;
+  groupFilter?: GroupFilter;
+  groupWebhooks: MarkerHook[];
+  feedCount: number;
+  isCollapsed: boolean;
+  isStandalone: boolean;
+  isEditing: boolean;
+  editingGroupName: string;
+  isMobile: boolean;
+  reorder?: Pick<FeedGroupReorder, "groupIndex" | "groupCount" | "onMoveGroup">;
+  onOpenGroupFilter: (groupId: number) => void;
+  onToggleGroup: (groupId: number) => void;
+  onStartEditingGroup: (group: Group) => void;
+  onChangeEditingGroupName: (value: string) => void;
+  onSaveGroupName: (group: Group) => void;
+  onCancelEditingGroup: () => void;
+  onOpenAddFeed: () => void;
+  onOpenDeleteGroup: (group: Group) => void;
+  t: FeedGroupCardProps["t"];
+}
+
+export const FeedGroupHeader = memo(function FeedGroupHeader({
+  group,
+  groupFilter,
+  groupWebhooks,
+  feedCount,
+  isCollapsed,
+  isStandalone,
+  isEditing,
+  editingGroupName,
+  isMobile,
+  reorder,
+  onOpenGroupFilter,
+  onToggleGroup,
+  onStartEditingGroup,
+  onChangeEditingGroupName,
+  onSaveGroupName,
+  onCancelEditingGroup,
+  onOpenAddFeed,
+  onOpenDeleteGroup,
+  t,
+}: FeedGroupHeaderProps) {
+  return (
+    <div
+      className={cn(
+        "group/header flex items-center justify-between bg-muted/50 px-3.5 py-2.5",
+        isStandalone ? "rounded-lg" : "rounded-t-lg",
+      )}
+    >
+      {isEditing ? (
+        <div className="flex min-w-0 flex-1 items-center gap-2 text-left">
+          {isCollapsed ? (
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          ) : (
+            <ChevronDown className="h-4 w-4" />
+          )}
+          <Folder
+            className={cn(
+              "h-4 w-4",
+              isCollapsed && "text-muted-foreground",
+            )}
+          />
+          <Input
+            value={editingGroupName}
+            onChange={(e) => onChangeEditingGroupName(e.target.value)}
+            onBlur={() => onSaveGroupName(group)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing)
+                onSaveGroupName(group);
+              if (e.key === "Escape") onCancelEditingGroup();
+            }}
+            className="h-7 w-40 px-2 text-sm"
+            aria-label={t("group.add.placeholder")}
+            autoComplete="off"
+            data-1p-ignore
+            autoFocus={!isMobile}
+          />
+          <span
+            className={cn(
+              "rounded-full bg-muted px-2 py-0.5 text-[11px]",
+              isCollapsed
+                ? "font-medium text-muted-foreground"
+                : "font-semibold text-muted-foreground",
+            )}
+          >
+            {feedCount}
+          </span>
+        </div>
+      ) : (
+        <WithTooltip
+          label={t(
+            isCollapsed ? "feeds.tooltip.expand" : "feeds.tooltip.collapse",
+          )}
+          render={
+            <button
+              type="button"
+              onClick={() => onToggleGroup(group.id)}
+              className="flex min-w-0 flex-1 items-center gap-2 text-left max-md:min-h-11"
+              aria-expanded={!isCollapsed}
+              aria-label={`Toggle group ${group.name}`}
+            />
+          }
+        >
+          {isCollapsed ? (
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          ) : (
+            <ChevronDown className="h-4 w-4" />
+          )}
+          <Folder
+            className={cn(
+              "h-4 w-4",
+              isCollapsed && "text-muted-foreground",
+            )}
+          />
+          <span
+            className={cn(
+              "text-sm",
+              isCollapsed ? "font-medium" : "font-semibold",
+            )}
+          >
+            {group.name}
+          </span>
+          <span
+            className={cn(
+              "rounded-full bg-muted px-2 py-0.5 text-[11px]",
+              isCollapsed
+                ? "font-medium text-muted-foreground"
+                : "font-semibold text-muted-foreground",
+            )}
+          >
+            {feedCount}
+          </span>
+        </WithTooltip>
+      )}
+      {reorder && (
+        <ReorderControls
+          index={reorder.groupIndex}
+          count={reorder.groupCount}
+          onMove={(move) => reorder.onMoveGroup(group, move)}
+          t={t}
+        />
+      )}
+      {!reorder && !isEditing && (
+        <>
+          <GroupWebhookMarker groupId={group.id} hooks={groupWebhooks} />
+          <GroupFilterControl
+            groupId={group.id}
+            filter={groupFilter}
+            onOpen={onOpenGroupFilter}
+            className="mr-1"
+          />
+        </>
+      )}
+      {!reorder && (
+        <div className="flex items-center gap-1 max-md:gap-0">
+          <WithTooltip
+            label={t("feeds.tooltip.addFeed")}
+            render={
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenAddFeed();
+                }}
+                className="rounded p-1 hover:bg-accent max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center"
+                aria-label={t("feed.add.button")}
+              />
+            }
+          >
+            <Plus className="h-3.5 w-3.5 text-muted-foreground" />
+          </WithTooltip>
+          <WithTooltip
+            label={t("feeds.renameGroup")}
+            render={
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onStartEditingGroup(group);
+                }}
+                className="rounded p-1 hover:bg-accent max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center"
+                aria-label={t("feeds.renameGroup")}
+              />
+            }
+          >
+            <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+          </WithTooltip>
+          {group.id !== DEFAULT_GROUP_ID && (
+            <WithTooltip
+              label={t("feeds.deleteGroup.title")}
+              render={
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenDeleteGroup(group);
+                  }}
+                  className="rounded p-1 hover:bg-accent max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center"
+                  aria-label={t("feeds.deleteGroup.title")}
+                />
+              }
+            >
+              <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
+            </WithTooltip>
+          )}
+        </div>
+      )}
+    </div>
+  );
+});
+
 export const FeedGroupCard = memo(function FeedGroupCard({
   group,
   groupFilter,
@@ -269,171 +481,27 @@ export const FeedGroupCard = memo(function FeedGroupCard({
 }: FeedGroupCardProps) {
   return (
     <div className="overflow-hidden rounded-lg border">
-      <div
-        className={cn(
-          "group/header flex items-center justify-between bg-muted/50 px-3.5 py-2.5",
-          isCollapsed ? "rounded-lg" : "rounded-t-lg",
-        )}
-      >
-        {isEditing ? (
-          <div className="flex min-w-0 flex-1 items-center gap-2 text-left">
-            {isCollapsed ? (
-              <ChevronRight className="h-4 w-4 text-muted-foreground" />
-            ) : (
-              <ChevronDown className="h-4 w-4" />
-            )}
-            <Folder
-              className={cn(
-                "h-4 w-4",
-                isCollapsed && "text-muted-foreground",
-              )}
-            />
-            <Input
-              value={editingGroupName}
-              onChange={(e) => onChangeEditingGroupName(e.target.value)}
-              onBlur={() => onSaveGroupName(group)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing)
-                  onSaveGroupName(group);
-                if (e.key === "Escape") onCancelEditingGroup();
-              }}
-              className="h-7 w-40 px-2 text-sm"
-              aria-label={t("group.add.placeholder")}
-              autoComplete="off"
-              data-1p-ignore
-              autoFocus={!isMobile}
-            />
-            <span
-              className={cn(
-                "rounded-full bg-muted px-2 py-0.5 text-[11px]",
-                isCollapsed
-                  ? "font-medium text-muted-foreground"
-                  : "font-semibold text-muted-foreground",
-              )}
-            >
-              {groupFeeds.length}
-            </span>
-          </div>
-        ) : (
-          <WithTooltip
-            label={t(
-              isCollapsed ? "feeds.tooltip.expand" : "feeds.tooltip.collapse",
-            )}
-            render={
-              <button
-                type="button"
-                onClick={() => onToggleGroup(group.id)}
-                className="flex min-w-0 flex-1 items-center gap-2 text-left max-md:min-h-11"
-                aria-expanded={!isCollapsed}
-                aria-label={`Toggle group ${group.name}`}
-              />
-            }
-          >
-            {isCollapsed ? (
-              <ChevronRight className="h-4 w-4 text-muted-foreground" />
-            ) : (
-              <ChevronDown className="h-4 w-4" />
-            )}
-            <Folder
-              className={cn(
-                "h-4 w-4",
-                isCollapsed && "text-muted-foreground",
-              )}
-            />
-            <span
-              className={cn(
-                "text-sm",
-                isCollapsed ? "font-medium" : "font-semibold",
-              )}
-            >
-              {group.name}
-            </span>
-            <span
-              className={cn(
-                "rounded-full bg-muted px-2 py-0.5 text-[11px]",
-                isCollapsed
-                  ? "font-medium text-muted-foreground"
-                  : "font-semibold text-muted-foreground",
-              )}
-            >
-              {groupFeeds.length}
-            </span>
-          </WithTooltip>
-        )}
-        {reorder && (
-          <ReorderControls
-            index={reorder.groupIndex}
-            count={reorder.groupCount}
-            onMove={(move) => reorder.onMoveGroup(group, move)}
-            t={t}
-          />
-        )}
-        {!reorder && !isEditing && (
-          <>
-            <GroupWebhookMarker groupId={group.id} hooks={groupWebhooks} />
-            <GroupFilterControl
-              groupId={group.id}
-              filter={groupFilter}
-              onOpen={onOpenGroupFilter}
-              className="mr-1"
-            />
-          </>
-        )}
-        {!reorder && (
-          <div className="flex items-center gap-1 max-md:gap-0">
-            <WithTooltip
-              label={t("feeds.tooltip.addFeed")}
-              render={
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenAddFeed();
-                  }}
-                  className="rounded p-1 hover:bg-accent max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center"
-                  aria-label={t("feed.add.button")}
-                />
-              }
-            >
-              <Plus className="h-3.5 w-3.5 text-muted-foreground" />
-            </WithTooltip>
-            <WithTooltip
-              label={t("feeds.renameGroup")}
-              render={
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onStartEditingGroup(group);
-                  }}
-                  className="rounded p-1 hover:bg-accent max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center"
-                  aria-label={t("feeds.renameGroup")}
-                />
-              }
-            >
-              <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-            </WithTooltip>
-            {group.id !== DEFAULT_GROUP_ID && (
-              <WithTooltip
-                label={t("feeds.deleteGroup.title")}
-                render={
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpenDeleteGroup(group);
-                    }}
-                    className="rounded p-1 hover:bg-accent max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center"
-                    aria-label={t("feeds.deleteGroup.title")}
-                  />
-                }
-              >
-                <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
-              </WithTooltip>
-            )}
-          </div>
-        )}
-      </div>
+      <FeedGroupHeader
+        group={group}
+        groupFilter={groupFilter}
+        groupWebhooks={groupWebhooks}
+        feedCount={groupFeeds.length}
+        isCollapsed={isCollapsed}
+        isStandalone={isCollapsed || groupFeeds.length === 0}
+        isEditing={isEditing}
+        editingGroupName={editingGroupName}
+        isMobile={isMobile}
+        reorder={reorder}
+        onOpenGroupFilter={onOpenGroupFilter}
+        onToggleGroup={onToggleGroup}
+        onStartEditingGroup={onStartEditingGroup}
+        onChangeEditingGroupName={onChangeEditingGroupName}
+        onSaveGroupName={onSaveGroupName}
+        onCancelEditingGroup={onCancelEditingGroup}
+        onOpenAddFeed={onOpenAddFeed}
+        onOpenDeleteGroup={onOpenDeleteGroup}
+        t={t}
+      />
 
       {!isCollapsed && groupFeeds.length > 0 && (
         <div>

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createLazyFileRoute } from "@tanstack/react-router";
 import {
@@ -55,7 +55,7 @@ import {
 import { useDeleteGroup, useGroups, useUpdateGroup } from "@/queries/groups";
 import { webhooksQuery } from "@/queries/webhooks";
 import { useUIStore } from "@/store";
-import { FeedGroupCard } from "@/components/feed/feed-group-card";
+import { FeedsVirtualList } from "@/components/feed/feeds-virtual-list";
 import { FeedFilterDialogHost } from "@/components/feed/feed-filter-dialog-host";
 import { FilterDialog } from "@/components/feed/filter-dialog";
 import { GlobalFilterRow } from "@/components/feed/global-filter-row";
@@ -63,12 +63,9 @@ import {
   AllFeedsWebhooksRow,
   CoverageWebhookEditor,
   buildWebhookMarkerLookups,
-  type MarkerHook,
 } from "@/components/feed/webhook-coverage";
 import { useIsCompact, useIsMobile } from "@/hooks/use-mobile";
 import { useReorder } from "@/hooks/use-reorder";
-
-const EMPTY_HOOKS: MarkerHook[] = [];
 
 export const Route = createLazyFileRoute("/feeds")({
   component: FeedsPage,
@@ -113,6 +110,7 @@ function FeedsPage() {
   >(null);
   const isCompact = useIsCompact();
   const isMobile = useIsMobile();
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const { byFeedId: feedFiltersById } = useFeedFilters();
   const { byGroupId: groupFiltersById } = useGroupFilters();
@@ -456,8 +454,8 @@ function FeedsPage() {
           </div>
         </div>
 
-        <ScrollBox className="min-h-0 flex-1">
-          <div className="space-y-2 p-4 sm:p-6">
+        <ScrollBox ref={scrollRef} className="min-h-0 flex-1">
+          <div className="relative space-y-2 p-4 sm:p-6">
             {hasNoFeeds ? (
               <div className="py-12 text-center text-sm text-muted-foreground">
                 {t("feeds.empty")}
@@ -467,56 +465,38 @@ function FeedsPage() {
                 <GlobalFilterRow />
                 <AllFeedsWebhooksRow />
                 <CoverageWebhookEditor />
-                {visibleGroups.map(({ group, feeds: groupFeeds }, groupIndex) => {
-                  const isCollapsed = collapsedGroups.has(group.id);
-                  const isEditing = editingGroupId === group.id;
-
-                  return (
-                    <FeedGroupCard
-                      key={group.id}
-                      group={group}
-                      groupFilter={groupFiltersById.get(group.id)}
-                      groupWebhooks={
-                        webhookLookups.byGroupId.get(group.id) ?? EMPTY_HOOKS
-                      }
-                      onOpenGroupFilter={openGroupFilter}
-                      onOpenFilter={openFilter}
-                      feedFiltersById={feedFiltersById}
-                      hiddenCountsById={hiddenCountsById}
-                      feedWebhooksById={webhookLookups.byFeedId}
-                      reorder={
-                        isReordering
-                          ? {
-                              groupIndex,
-                              groupCount: visibleGroups.length,
-                              onMoveGroup: (g, move) => moveGroup(g.id, move),
-                              onMoveFeed: (f, move) =>
-                                moveFeed(group.id, f.id, move),
-                            }
-                          : undefined
-                      }
-                      groupFeeds={groupFeeds}
-                      isCollapsed={isCollapsed}
-                      isEditing={isEditing}
-                      editingGroupName={editingGroupName}
-                      isCompact={isCompact}
-                      isMobile={isMobile}
-                      mobileErrorTooltipFeedId={mobileErrorTooltipFeedId}
-                      onToggleGroup={toggleGroup}
-                      onStartEditingGroup={startEditingGroup}
-                      onChangeEditingGroupName={setEditingGroupName}
-                      onSaveGroupName={(targetGroup) => {
-                        void saveGroupName(targetGroup);
-                      }}
-                      onCancelEditingGroup={() => setEditingGroupId(null)}
-                      onOpenAddFeed={() => setAddFeedOpen(true)}
-                      onOpenDeleteGroup={setDeletingGroup}
-                      onOpenEditFeed={(feed) => setEditFeedOpen(true, feed)}
-                      onChangeMobileErrorTooltipFeedId={setMobileErrorTooltipFeedId}
-                      t={t}
-                    />
-                  );
-                })}
+                <FeedsVirtualList
+                  scrollRef={scrollRef}
+                  visibleGroups={visibleGroups}
+                  groupFiltersById={groupFiltersById}
+                  feedFiltersById={feedFiltersById}
+                  hiddenCountsById={hiddenCountsById}
+                  groupWebhooksById={webhookLookups.byGroupId}
+                  feedWebhooksById={webhookLookups.byFeedId}
+                  collapsedGroups={collapsedGroups}
+                  editingGroupId={editingGroupId}
+                  editingGroupName={editingGroupName}
+                  isCompact={isCompact}
+                  isMobile={isMobile}
+                  mobileErrorTooltipFeedId={mobileErrorTooltipFeedId}
+                  isReordering={isReordering}
+                  onMoveGroup={moveGroup}
+                  onMoveFeed={moveFeed}
+                  onOpenGroupFilter={openGroupFilter}
+                  onOpenFilter={openFilter}
+                  onToggleGroup={toggleGroup}
+                  onStartEditingGroup={startEditingGroup}
+                  onChangeEditingGroupName={setEditingGroupName}
+                  onSaveGroupName={(targetGroup) => {
+                    void saveGroupName(targetGroup);
+                  }}
+                  onCancelEditingGroup={() => setEditingGroupId(null)}
+                  onOpenAddFeed={() => setAddFeedOpen(true)}
+                  onOpenDeleteGroup={setDeletingGroup}
+                  onOpenEditFeed={(feed) => setEditFeedOpen(true, feed)}
+                  onChangeMobileErrorTooltipFeedId={setMobileErrorTooltipFeedId}
+                  t={t}
+                />
 
                 {visibleGroups.length === 0 && (
                   <div className="py-12 text-center text-sm text-muted-foreground">
