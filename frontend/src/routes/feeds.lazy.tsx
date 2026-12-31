@@ -66,6 +66,8 @@ import {
 } from "@/components/feed/webhook-coverage";
 import { useIsCompact, useIsMobile } from "@/hooks/use-mobile";
 import { useReorder } from "@/hooks/use-reorder";
+import { useDelayedFlag } from "@/hooks/use-delayed-flag";
+import { FeedsSkeleton } from "@/components/feed/feeds-skeleton";
 
 export const Route = createLazyFileRoute("/feeds")({
   component: FeedsPage,
@@ -75,7 +77,7 @@ type StatusFilter = "all" | "error" | "paused";
 
 function FeedsPage() {
   const { t } = useI18n();
-  const { data: groups = [] } = useGroups();
+  const { data: groups = [], isLoading: isGroupsLoading } = useGroups();
   const { feeds, getFeedsByGroup, isLoading: isFeedsLoading } = useFeedLookup();
   const updateGroupMutation = useUpdateGroup();
   const deleteGroupMutation = useDeleteGroup();
@@ -280,6 +282,16 @@ function FeedsPage() {
       target: target?.name ?? t("feeds.deleteGroup.targetDefault"),
     });
   }, [deletingGroup, feeds, groups, t]);
+
+  // Same 300 ms grace as the article list: a load that beats the delay never
+  // shows the skeleton, so fast revisits do not flash.
+  const showDataSkeleton = useDelayedFlag(
+    isGroupsLoading || isFeedsLoading,
+    300,
+  );
+  if (showDataSkeleton) {
+    return <FeedsSkeleton />;
+  }
 
   return (
     <>
