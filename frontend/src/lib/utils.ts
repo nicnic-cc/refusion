@@ -23,18 +23,42 @@ export function absoluteDateOptions(
     : { ...monthDay, year: "numeric" };
 }
 
+const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
+const relativeTimeFormatters = new Map<string, Intl.RelativeTimeFormat>();
+
+function getDateTimeFormat(
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  const key = `${locale}\0${options.year ?? ""}\0${options.month ?? ""}\0${options.day ?? ""}\0${options.hour ?? ""}\0${options.minute ?? ""}`;
+  let formatter = dateTimeFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, options);
+    dateTimeFormatters.set(key, formatter);
+  }
+  return formatter;
+}
+
+function getRelativeTimeFormat(locale: string): Intl.RelativeTimeFormat {
+  let formatter = relativeTimeFormatters.get(locale);
+  if (!formatter) {
+    formatter = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    relativeTimeFormatters.set(locale, formatter);
+  }
+  return formatter;
+}
+
 export function formatDate(timestamp: number): string {
   const date = unixToDate(timestamp);
   const locale = getPreferredLocale();
   const now = new Date();
   if (getDateFormat() === "absolute") {
-    return new Intl.DateTimeFormat(
-      locale,
-      absoluteDateOptions(date, now),
-    ).format(date);
+    return getDateTimeFormat(locale, absoluteDateOptions(date, now)).format(
+      date,
+    );
   }
   const diff = now.getTime() - date.getTime();
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  const rtf = getRelativeTimeFormat(locale);
 
   const minutes = Math.floor(diff / 60000);
   const hours = Math.floor(diff / 3600000);
@@ -55,7 +79,7 @@ export function formatListDate(timestamp: number): string {
   const date = unixToDate(timestamp);
   const now = new Date();
   if (date.toDateString() === now.toDateString()) return formatDate(timestamp);
-  return new Intl.DateTimeFormat(getPreferredLocale(), {
+  return getDateTimeFormat(getPreferredLocale(), {
     month: "short",
     day: "numeric",
     ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),

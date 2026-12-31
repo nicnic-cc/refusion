@@ -60,3 +60,28 @@ describe("formatListDate absolute mode", () => {
 it("keeps relative output by default", () => {
   expect(formatDate(unix(now) - 3 * 3600)).toBe("3 hours ago");
 });
+
+describe("Intl formatter caching", () => {
+  it("reuses RelativeTimeFormat and DateTimeFormat instances for the same locale and options", () => {
+    const dtfSpy = vi.spyOn(Intl, "DateTimeFormat");
+    const rtfSpy = vi.spyOn(Intl, "RelativeTimeFormat");
+    // Use a supported locale that prior tests have not warmed in the cache.
+    usePreferencesStore.getState().setLocale("sv");
+
+    try {
+      formatDate(unix(now) - 3 * 3600);
+      formatDate(unix(now) - 5 * 3600);
+      expect(rtfSpy).toHaveBeenCalledTimes(1);
+
+      usePreferencesStore.getState().setDateFormat("absolute");
+      const morning = new Date(2026, 9, 9, 8, 32);
+      const noon = new Date(2026, 9, 9, 12, 15);
+      formatDate(unix(morning));
+      formatDate(unix(noon));
+      expect(dtfSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      dtfSpy.mockRestore();
+      rtfSpy.mockRestore();
+    }
+  });
+});

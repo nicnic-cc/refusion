@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { createLazyFileRoute } from "@tanstack/react-router";
 import {
   ArrowUpDown,
@@ -42,21 +43,32 @@ import { DEFAULT_GROUP_ID } from "@/lib/groups";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
+  useFeedFilters,
+  useGroupFilters,
+  useHiddenCounts,
+} from "@/queries/feed-filters";
+import {
   useFeedLookup,
   useMoveFeedsToGroup,
   useRefreshFeeds,
 } from "@/queries/feeds";
 import { useDeleteGroup, useGroups, useUpdateGroup } from "@/queries/groups";
+import { webhooksQuery } from "@/queries/webhooks";
 import { useUIStore } from "@/store";
 import { FeedGroupCard } from "@/components/feed/feed-group-card";
 import { FeedFilterDialogHost } from "@/components/feed/feed-filter-dialog-host";
+import { FilterDialog } from "@/components/feed/filter-dialog";
 import { GlobalFilterRow } from "@/components/feed/global-filter-row";
 import {
   AllFeedsWebhooksRow,
   CoverageWebhookEditor,
+  buildWebhookMarkerLookups,
+  type MarkerHook,
 } from "@/components/feed/webhook-coverage";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { useIsCompact, useIsMobile } from "@/hooks/use-mobile";
 import { useReorder } from "@/hooks/use-reorder";
+
+const EMPTY_HOOKS: MarkerHook[] = [];
 
 export const Route = createLazyFileRoute("/feeds")({
   component: FeedsPage,
@@ -99,7 +111,17 @@ function FeedsPage() {
   const [mobileErrorTooltipFeedId, setMobileErrorTooltipFeedId] = useState<
     number | null
   >(null);
+  const isCompact = useIsCompact();
   const isMobile = useIsMobile();
+
+  const { byFeedId: feedFiltersById } = useFeedFilters();
+  const { byGroupId: groupFiltersById } = useGroupFilters();
+  const hiddenCountsById = useHiddenCounts();
+  const { data: webhooks } = useQuery(webhooksQuery);
+  const webhookLookups = useMemo(
+    () => buildWebhookMarkerLookups(webhooks ?? []),
+    [webhooks],
+  );
 
   const [filterFeedId, setFilterFeedId] = useState<number | null>(null);
   const [filterDialogOpen, setFilterDialogOpen] = useState(false);
@@ -107,6 +129,14 @@ function FeedsPage() {
   const openFilter = useCallback((feedId: number) => {
     setFilterFeedId(feedId);
     setFilterDialogOpen(true);
+  }, []);
+
+  const [filterGroupId, setFilterGroupId] = useState<number | null>(null);
+  const [groupFilterDialogOpen, setGroupFilterDialogOpen] = useState(false);
+  const filterGroup = groups.find((g) => g.id === filterGroupId);
+  const openGroupFilter = useCallback((groupId: number) => {
+    setFilterGroupId(groupId);
+    setGroupFilterDialogOpen(true);
   }, []);
 
   const statusFilterLabels: Record<StatusFilter, string> = {
@@ -150,7 +180,7 @@ function FeedsPage() {
     setIsReordering(!isReordering);
   };
 
-  const toggleGroup = (groupId: number) => {
+  const toggleGroup = useCallback((groupId: number) => {
     setCollapsedGroups((prev) => {
       const next = new Set(prev);
       if (next.has(groupId)) {
@@ -160,7 +190,7 @@ function FeedsPage() {
       }
       return next;
     });
-  };
+  }, []);
 
   const handleRefreshAll = async () => {
     try {
@@ -445,7 +475,15 @@ function FeedsPage() {
                     <FeedGroupCard
                       key={group.id}
                       group={group}
+                      groupFilter={groupFiltersById.get(group.id)}
+                      groupWebhooks={
+                        webhookLookups.byGroupId.get(group.id) ?? EMPTY_HOOKS
+                      }
+                      onOpenGroupFilter={openGroupFilter}
                       onOpenFilter={openFilter}
+                      feedFiltersById={feedFiltersById}
+                      hiddenCountsById={hiddenCountsById}
+                      feedWebhooksById={webhookLookups.byFeedId}
                       reorder={
                         isReordering
                           ? {
@@ -461,6 +499,7 @@ function FeedsPage() {
                       isCollapsed={isCollapsed}
                       isEditing={isEditing}
                       editingGroupName={editingGroupName}
+                      isCompact={isCompact}
                       isMobile={isMobile}
                       mobileErrorTooltipFeedId={mobileErrorTooltipFeedId}
                       onToggleGroup={toggleGroup}
@@ -504,6 +543,16 @@ function FeedsPage() {
           feed={filterFeed}
           open={filterDialogOpen}
           onOpenChange={setFilterDialogOpen}
+        />
+      )}
+
+      {filterGroup && (
+        <FilterDialog
+          key={filterGroup.id}
+          target={{ kind: "group", group: filterGroup }}
+          filter={groupFiltersById.get(filterGroup.id)}
+          open={groupFilterDialogOpen}
+          onOpenChange={setGroupFilterDialogOpen}
         />
       )}
 

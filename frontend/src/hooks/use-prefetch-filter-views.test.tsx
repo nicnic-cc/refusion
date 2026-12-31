@@ -9,12 +9,13 @@ import { usePrefetchFilterViews } from "./use-prefetch-filter-views";
 vi.mock("@/lib/api", () => ({
   feedFilterAPI: { list: async () => ({ data: [{ feed_id: 1 }] }) },
   hiddenCountsAPI: { get: async () => ({ data: { 1: { hidden: 2 } } }) },
+  webhookAPI: { list: async () => ({ data: [{ id: 1, name: "Hook" }] }) },
 }));
 
 afterEach(cleanup);
 
 describe("usePrefetchFilterViews", () => {
-  it("fills the feed filter and hidden counts caches", async () => {
+  it("fills the feed filter, hidden counts, and webhooks caches", async () => {
     const qc = new QueryClient();
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={qc}>{children}</QueryClientProvider>
@@ -23,6 +24,7 @@ describe("usePrefetchFilterViews", () => {
     await waitFor(() => {
       expect(qc.getQueryData(["feed-filters"])).toEqual([{ feed_id: 1 }]);
       expect(qc.getQueryData(hiddenCountsKey)).toBeDefined();
+      expect(qc.getQueryData(["webhooks"])).toEqual([{ id: 1, name: "Hook" }]);
     });
   });
 });

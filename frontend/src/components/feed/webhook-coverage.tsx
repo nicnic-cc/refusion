@@ -39,7 +39,7 @@ export function webhookCoversFeed(webhook: Webhook, feed: CoveredFeed) {
 // Markers show a webhook only at the level its scope names: folder coverage
 // on the folder header, not repeated on each of its feeds. All-feeds webhooks
 // show once at the top.
-interface MarkerHook {
+export interface MarkerHook {
   id: number;
   name: string;
   enabled: boolean;
@@ -51,6 +51,40 @@ function markerHooks(webhooks: Webhook[], match: (w: Webhook) => boolean) {
   return webhooks
     .filter(match)
     .map((w): MarkerHook => ({ id: w.id, name: w.name, enabled: w.enabled }));
+}
+
+export function buildWebhookMarkerLookups(webhooks: Webhook[]) {
+  const byGroupId = new Map<number, MarkerHook[]>();
+  const byFeedId = new Map<number, MarkerHook[]>();
+
+  const push = (
+    map: Map<number, MarkerHook[]>,
+    id: number,
+    hook: MarkerHook,
+  ) => {
+    const list = map.get(id);
+    if (list) list.push(hook);
+    else map.set(id, [hook]);
+  };
+
+  for (const w of webhooks) {
+    if (w.scope_all) continue;
+    const hook: MarkerHook = { id: w.id, name: w.name, enabled: w.enabled };
+    const seenGroups = new Set<number>();
+    const seenFeeds = new Set<number>();
+    for (const s of w.scopes) {
+      if (s.group_id !== undefined && !seenGroups.has(s.group_id)) {
+        seenGroups.add(s.group_id);
+        push(byGroupId, s.group_id, hook);
+      }
+      if (s.feed_id !== undefined && !seenFeeds.has(s.feed_id)) {
+        seenFeeds.add(s.feed_id);
+        push(byFeedId, s.feed_id, hook);
+      }
+    }
+  }
+
+  return { byGroupId, byFeedId };
 }
 
 const groupMarkerHooks = (webhooks: Webhook[], groupId: number) =>
@@ -75,24 +109,6 @@ export function groupMarkerNames(webhooks: Webhook[], groupId: number) {
 
 export function feedMarkerNames(webhooks: Webhook[], feedId: number) {
   return feedMarkerHooks(webhooks, feedId).map((w) => w.name);
-}
-
-// Narrow subscriptions like useFeedFilter: query-core structurally shares the
-// select output, so a row redraws only when its own webhooks change.
-function useGroupWebhooks(groupId: number) {
-  const select = useCallback(
-    (webhooks: Webhook[]) => groupMarkerHooks(webhooks, groupId),
-    [groupId],
-  );
-  return useQuery({ ...webhooksQuery, select }).data ?? [];
-}
-
-function useFeedWebhooks(feedId: number) {
-  const select = useCallback(
-    (webhooks: Webhook[]) => feedMarkerHooks(webhooks, feedId),
-    [feedId],
-  );
-  return useQuery({ ...webhooksQuery, select }).data ?? [];
 }
 
 // Manage feeds opens a webhook's editor in place, so closing it returns to
@@ -278,12 +294,14 @@ function WebhookMarker({
 
 export const GroupWebhookMarker = memo(function GroupWebhookMarker({
   groupId,
+  hooks,
 }: {
   groupId: number;
+  hooks: MarkerHook[];
 }) {
   return (
     <WebhookMarker
-      hooks={useGroupWebhooks(groupId)}
+      hooks={hooks}
       level="folder"
       scope={{ group_id: groupId }}
       className="mr-1"
@@ -293,12 +311,14 @@ export const GroupWebhookMarker = memo(function GroupWebhookMarker({
 
 export const FeedWebhookMarker = memo(function FeedWebhookMarker({
   feedId,
+  hooks,
 }: {
   feedId: number;
+  hooks: MarkerHook[];
 }) {
   return (
     <WebhookMarker
-      hooks={useFeedWebhooks(feedId)}
+      hooks={hooks}
       level="feed"
       scope={{ feed_id: feedId }}
     />

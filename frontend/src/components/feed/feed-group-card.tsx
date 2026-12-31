@@ -1,5 +1,5 @@
 import { AlertCircle, ChevronDown, ChevronRight, Folder, Pause, Pencil, Plus, Trash2 } from "lucide-react";
-import type { Dispatch, SetStateAction } from "react";
+import { memo, type Dispatch, type SetStateAction } from "react";
 import { WithTooltip } from "@/components/common/with-tooltip";
 import { FeedFavicon } from "@/components/feed/feed-favicon";
 import {
@@ -10,6 +10,7 @@ import {
 import {
   FeedWebhookMarker,
   GroupWebhookMarker,
+  type MarkerHook,
 } from "@/components/feed/webhook-coverage";
 import { ReorderControls } from "@/components/feed/reorder-controls";
 import { Input } from "@/components/ui/input";
@@ -24,7 +25,15 @@ import { DEFAULT_GROUP_ID } from "@/lib/groups";
 import type { TranslationKey } from "@/lib/i18n";
 import type { Move } from "@/lib/reorder";
 import { cn, formatDate } from "@/lib/utils";
-import type { Feed, Group } from "@/lib/api";
+import type {
+  Feed,
+  FeedFilter,
+  Group,
+  GroupFilter,
+  HiddenCounts,
+} from "@/lib/api";
+
+const EMPTY_HOOKS: MarkerHook[] = [];
 
 export interface FeedGroupReorder {
   groupIndex: number;
@@ -35,12 +44,19 @@ export interface FeedGroupReorder {
 
 interface FeedGroupCardProps {
   group: Group;
+  groupFilter?: GroupFilter;
+  groupWebhooks: MarkerHook[];
+  onOpenGroupFilter: (groupId: number) => void;
   onOpenFilter: (feedId: number) => void;
+  feedFiltersById: ReadonlyMap<number, FeedFilter>;
+  hiddenCountsById?: Record<string, HiddenCounts>;
+  feedWebhooksById: ReadonlyMap<number, MarkerHook[]>;
   reorder?: FeedGroupReorder;
   groupFeeds: Feed[];
   isCollapsed: boolean;
   isEditing: boolean;
   editingGroupName: string;
+  isCompact: boolean;
   isMobile: boolean;
   mobileErrorTooltipFeedId: number | null;
   onToggleGroup: (groupId: number) => void;
@@ -69,14 +85,175 @@ function formatLastChecked(feed: Feed, t: FeedGroupCardProps["t"]) {
     : t("common.unknown");
 }
 
-export function FeedGroupCard({
-  group,
+interface FeedRowProps {
+  feed: Feed;
+  filter?: FeedFilter;
+  counts?: HiddenCounts;
+  webhooks: MarkerHook[];
+  isCompact: boolean;
+  isMobile: boolean;
+  isLast: boolean;
+  errorTooltipOpen: boolean;
+  index: number;
+  count: number;
+  reorder?: FeedGroupReorder;
+  onOpenFilter: (feedId: number) => void;
+  onOpenEditFeed: (feed: Feed) => void;
+  onChangeMobileErrorTooltipFeedId: Dispatch<SetStateAction<number | null>>;
+  t: FeedGroupCardProps["t"];
+}
+
+const FeedRow = memo(function FeedRow({
+  feed,
+  filter,
+  counts,
+  webhooks,
+  isCompact,
+  isMobile,
+  isLast,
+  errorTooltipOpen,
+  index,
+  count,
+  reorder,
   onOpenFilter,
+  onOpenEditFeed,
+  onChangeMobileErrorTooltipFeedId,
+  t,
+}: FeedRowProps) {
+  const lastChecked = formatLastChecked(feed, t);
+
+  return (
+    <div
+      className={cn(
+        "flex items-center justify-between py-2.5 px-3.5 transition-colors hover:bg-accent/30",
+        !isLast && "border-b border-border/50",
+      )}
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <FeedFavicon
+          src={getFaviconUrl(feed.link, feed.site_url)}
+          className="h-5 w-5"
+        />
+        <div className="min-w-0">
+          <p className="truncate text-[13px] font-medium">{feed.name}</p>
+          {isCompact ? (
+            // Compact: the meta span on the right is not mounted, so its text takes the domain's line. The time truncates, the counts never do.
+            <p className="flex whitespace-nowrap text-[11px] text-muted-foreground">
+              <span className="shrink-0">
+                <FeedArticleCounts shown={feed.item_count} counts={counts} />
+              </span>
+              <span className="mx-1.5 shrink-0">·</span>
+              <span className="truncate">{lastChecked}</span>
+            </p>
+          ) : (
+            <p className="truncate text-[11px] text-muted-foreground">
+              {getDomain(feed.link)}
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5 max-sm:gap-0 sm:gap-2.5">
+        {feed.fetch_state.last_error && (
+          <Tooltip
+            open={isMobile ? errorTooltipOpen : undefined}
+            onOpenChange={(open) => {
+              if (!isMobile || open) return;
+              onChangeMobileErrorTooltipFeedId((current) =>
+                current === feed.id ? null : current,
+              );
+            }}
+          >
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label={t("feeds.status.error")}
+                  onClick={() => {
+                    if (!isMobile) return;
+                    onChangeMobileErrorTooltipFeedId((current) =>
+                      current === feed.id ? null : feed.id,
+                    );
+                  }}
+                  className="flex items-center gap-1 rounded-sm text-xs text-destructive max-md:min-h-11 max-md:min-w-11 max-md:justify-center"
+                />
+              }
+            >
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              {!isCompact && (
+                <span className="max-w-56 truncate font-medium">
+                  {getFeedErrorPreview(feed.fetch_state.last_error)}
+                </span>
+              )}
+            </TooltipTrigger>
+            <TooltipContent
+              side="top"
+              className="max-w-sm whitespace-normal break-words"
+            >
+              {feed.fetch_state.last_error.trim()}
+            </TooltipContent>
+          </Tooltip>
+        )}
+        {feed.suspended && (
+          <Pause className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        )}
+        {!isCompact && (
+          <span className="text-xs text-muted-foreground">
+            <FeedArticleCounts shown={feed.item_count} counts={counts} />
+            <span className="mx-1.5">·</span>
+            {lastChecked}
+          </span>
+        )}
+        {!reorder && (
+          <>
+            <FeedWebhookMarker feedId={feed.id} hooks={webhooks} />
+            <FeedFilterControl
+              feedId={feed.id}
+              filter={filter}
+              onOpen={onOpenFilter}
+            />
+            <WithTooltip
+              label={t("feeds.tooltip.editFeed")}
+              render={
+                <button
+                  type="button"
+                  onClick={() => onOpenEditFeed(feed)}
+                  className="rounded p-1 hover:bg-accent max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center"
+                  aria-label={t("feed.edit.title")}
+                />
+              }
+            >
+              <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+            </WithTooltip>
+          </>
+        )}
+        {reorder && (
+          <ReorderControls
+            index={index}
+            count={count}
+            onMove={(move) => reorder.onMoveFeed(feed, move)}
+            t={t}
+          />
+        )}
+      </div>
+    </div>
+  );
+});
+
+export const FeedGroupCard = memo(function FeedGroupCard({
+  group,
+  groupFilter,
+  groupWebhooks,
+  onOpenGroupFilter,
+  onOpenFilter,
+  feedFiltersById,
+  hiddenCountsById,
+  feedWebhooksById,
   reorder,
   groupFeeds,
   isCollapsed,
   isEditing,
   editingGroupName,
+  isCompact,
   isMobile,
   mobileErrorTooltipFeedId,
   onToggleGroup,
@@ -193,8 +370,13 @@ export function FeedGroupCard({
         )}
         {!reorder && !isEditing && (
           <>
-            <GroupWebhookMarker groupId={group.id} />
-            <GroupFilterControl group={group} className="mr-1" />
+            <GroupWebhookMarker groupId={group.id} hooks={groupWebhooks} />
+            <GroupFilterControl
+              groupId={group.id}
+              filter={groupFilter}
+              onOpen={onOpenGroupFilter}
+              className="mr-1"
+            />
           </>
         )}
         {!reorder && (
@@ -256,125 +438,27 @@ export function FeedGroupCard({
       {!isCollapsed && groupFeeds.length > 0 && (
         <div>
           {groupFeeds.map((feed, index) => (
-            <div
+            <FeedRow
               key={feed.id}
-              className={cn(
-                "flex items-center justify-between py-2.5 px-3.5 transition-colors hover:bg-accent/30",
-                index < groupFeeds.length - 1 && "border-b border-border/50",
-              )}
-            >
-              <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                <FeedFavicon
-                  src={getFaviconUrl(feed.link, feed.site_url)}
-                  className="h-5 w-5"
-                />
-                <div className="min-w-0">
-                  <p className="truncate text-[13px] font-medium">{feed.name}</p>
-                  <p className="truncate text-[11px] text-muted-foreground max-sm:hidden">
-                    {getDomain(feed.link)}
-                  </p>
-                  {/* Phone: the meta span on the right is hidden, so its text takes the domain's line. The time truncates, the counts never do. */}
-                  <p className="flex whitespace-nowrap text-[11px] text-muted-foreground sm:hidden">
-                    <span className="shrink-0">
-                      <FeedArticleCounts
-                        feedId={feed.id}
-                        shown={feed.item_count}
-                      />
-                    </span>
-                    <span className="mx-1.5 shrink-0">·</span>
-                    <span className="truncate">{formatLastChecked(feed, t)}</span>
-                  </p>
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5 max-sm:gap-0 sm:gap-2.5">
-                {feed.fetch_state.last_error && (
-                  <Tooltip
-                    open={
-                      isMobile
-                        ? mobileErrorTooltipFeedId === feed.id
-                        : undefined
-                    }
-                    onOpenChange={(open) => {
-                      if (!isMobile || open) return;
-                      onChangeMobileErrorTooltipFeedId((current) =>
-                        current === feed.id ? null : current,
-                      );
-                    }}
-                  >
-                    <TooltipTrigger
-                      render={
-                        <button
-                          type="button"
-                          aria-label={t("feeds.status.error")}
-                          onClick={() => {
-                            if (!isMobile) return;
-                            onChangeMobileErrorTooltipFeedId((current) =>
-                              current === feed.id ? null : feed.id,
-                            );
-                          }}
-                          className="flex items-center gap-1 rounded-sm text-xs text-destructive max-md:min-h-11 max-md:min-w-11 max-md:justify-center"
-                        />
-                      }
-                    >
-                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                      <span className="hidden max-w-56 truncate font-medium sm:inline">
-                        {getFeedErrorPreview(feed.fetch_state.last_error)}
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent
-                      side="top"
-                      className="max-w-sm whitespace-normal break-words"
-                    >
-                      {feed.fetch_state.last_error.trim()}
-                    </TooltipContent>
-                  </Tooltip>
-                )}
-                {feed.suspended && (
-                  <Pause className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                )}
-                <span className="hidden text-xs text-muted-foreground sm:inline">
-                  <FeedArticleCounts
-                    feedId={feed.id}
-                    shown={feed.item_count}
-                  />
-                  <span className="mx-1.5">·</span>
-                  {formatLastChecked(feed, t)}
-                </span>
-                {!reorder && (
-                  <>
-                    <FeedWebhookMarker feedId={feed.id} />
-                    <FeedFilterControl
-                      feedId={feed.id}
-                      onOpen={onOpenFilter}
-                    />
-                    <WithTooltip
-                      label={t("feeds.tooltip.editFeed")}
-                      render={
-                        <button
-                          type="button"
-                          onClick={() => onOpenEditFeed(feed)}
-                          className="rounded p-1 hover:bg-accent max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center"
-                          aria-label={t("feed.edit.title")}
-                        />
-                      }
-                    >
-                      <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-                    </WithTooltip>
-                  </>
-                )}
-                {reorder && (
-                  <ReorderControls
-                    index={index}
-                    count={groupFeeds.length}
-                    onMove={(move) => reorder.onMoveFeed(feed, move)}
-                    t={t}
-                  />
-                )}
-              </div>
-            </div>
+              feed={feed}
+              filter={feedFiltersById.get(feed.id)}
+              counts={hiddenCountsById?.[feed.id]}
+              webhooks={feedWebhooksById.get(feed.id) ?? EMPTY_HOOKS}
+              isCompact={isCompact}
+              isMobile={isMobile}
+              isLast={index === groupFeeds.length - 1}
+              errorTooltipOpen={mobileErrorTooltipFeedId === feed.id}
+              index={index}
+              count={groupFeeds.length}
+              reorder={reorder}
+              onOpenFilter={onOpenFilter}
+              onOpenEditFeed={onOpenEditFeed}
+              onChangeMobileErrorTooltipFeedId={onChangeMobileErrorTooltipFeedId}
+              t={t}
+            />
           ))}
         </div>
       )}
     </div>
   );
-}
+});

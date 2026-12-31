@@ -1,15 +1,14 @@
-import { memo, useState } from "react";
+import { memo } from "react";
 import { Eye, Filter, Folder, Globe } from "lucide-react";
 import { WithTooltip } from "@/components/common/with-tooltip";
-import { FilterDialog } from "@/components/feed/filter-dialog";
-import type { FilterAction, Group } from "@/lib/api";
+import type {
+  FeedFilter,
+  FilterAction,
+  GroupFilter,
+  HiddenCounts,
+} from "@/lib/api";
 import { useI18n, type TranslationKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import {
-  useFeedFilter,
-  useFeedHiddenCounts,
-  useGroupFilter,
-} from "@/queries/feed-filters";
 
 // The tooltip is the only place the row says a filter is off, besides the
 // dimmed icon, because the switch itself lives in the dialog.
@@ -67,14 +66,13 @@ function FilterControl({
 // Articles shown in a feed row (eye icon), then an icon and count per filter that hides
 // articles in it, broadest first. Each count's tooltip names its filter.
 export const FeedArticleCounts = memo(function FeedArticleCounts({
-  feedId,
   shown,
+  counts,
 }: {
-  feedId: number;
   shown: number;
+  counts?: HiddenCounts;
 }) {
   const { t } = useI18n();
-  const counts = useFeedHiddenCounts(feedId);
   const sources = counts
     ? [
         { count: counts.global, label: t("article.filteredTag.global"), Icon: Globe },
@@ -112,19 +110,20 @@ export const FeedArticleCounts = memo(function FeedArticleCounts({
 
 interface FeedFilterControlProps {
   feedId: number;
+  filter?: FeedFilter;
   onOpen: (feedId: number) => void;
   className?: string;
 }
 
-// The page owns the dialog. Each row subscribes only
-// to its own filter and counts, so arriving data redraws rows, not the page.
+// The page owns the dialog and passes the looked-up filter, so rows create no
+// query observers of their own.
 export const FeedFilterControl = memo(function FeedFilterControl({
   feedId,
+  filter,
   onOpen,
   className,
 }: FeedFilterControlProps) {
   const { t } = useI18n();
-  const filter = useFeedFilter(feedId);
 
   return (
     <FilterControl
@@ -137,34 +136,27 @@ export const FeedFilterControl = memo(function FeedFilterControl({
   );
 });
 
-// A folder card owns its dialog: there are few folders, so the
-// page needs no shared state for them. No count: the feed rows show theirs.
-export function GroupFilterControl({
-  group,
+// The page owns the folder filter dialog so virtualized rows never unmount it.
+export const GroupFilterControl = memo(function GroupFilterControl({
+  groupId,
+  filter,
+  onOpen,
   className,
 }: {
-  group: Group;
+  groupId: number;
+  filter?: GroupFilter;
+  onOpen: (groupId: number) => void;
   className?: string;
 }) {
   const { t } = useI18n();
-  const filter = useGroupFilter(group.id);
-  const [open, setOpen] = useState(false);
 
   return (
-    <>
-      <FilterControl
-        filter={filter}
-        tooltip={t(filterTooltipKey("groupFilter", filter))}
-        ariaLabel={t("groupFilter.title")}
-        onOpen={() => setOpen(true)}
-        className={className}
-      />
-      <FilterDialog
-        target={{ kind: "group", group }}
-        filter={filter}
-        open={open}
-        onOpenChange={setOpen}
-      />
-    </>
+    <FilterControl
+      filter={filter}
+      tooltip={t(filterTooltipKey("groupFilter", filter))}
+      ariaLabel={t("groupFilter.title")}
+      onOpen={() => onOpen(groupId)}
+      className={className}
+    />
   );
-}
+});

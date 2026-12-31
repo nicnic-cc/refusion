@@ -39,6 +39,15 @@ const groupFiltersQuery = {
   queryFn: async () => (await groupFilterAPI.list()).data,
 };
 
+export function useGroupFilters() {
+  const query = useQuery(groupFiltersQuery);
+  const byGroupId = useMemo(
+    () => new Map((query.data ?? []).map((f) => [f.group_id, f])),
+    [query.data],
+  );
+  return { byGroupId, isLoading: query.isLoading };
+}
+
 // Narrow subscription, like useFeedFilter.
 export function useGroupFilter(groupId: number) {
   const select = useCallback(

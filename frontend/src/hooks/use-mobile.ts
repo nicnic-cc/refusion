@@ -16,3 +16,20 @@ export function useIsMobile() {
     () => false,
   );
 }
+
+const COMPACT_QUERY = "(width < 40rem)";
+
+function subscribeCompact(onChange: () => void) {
+  const mql = window.matchMedia(COMPACT_QUERY);
+  mql.addEventListener("change", onChange);
+  return () => mql.removeEventListener("change", onChange);
+}
+
+// Matches Tailwind's sm breakpoint so compact rows mount one metadata branch.
+export function useIsCompact() {
+  return React.useSyncExternalStore(
+    subscribeCompact,
+    () => window.matchMedia(COMPACT_QUERY).matches,
+    () => false,
+  );
+}
