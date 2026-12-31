@@ -1,6 +1,6 @@
 # Development
 
-Code style and repo rules are in the root `AGENTS.md` and [`AGENTS.md`](AGENTS.md) here.
+See the [repository rules](../AGENTS.md) and [fork rules](fork.md).
 
 ## Local setup
 
@@ -63,5 +63,7 @@ FUSION_DB_PATH=<scratch>/fusion.db FUSION_ALLOW_EMPTY_PASSWORD=true FUSION_PORT=
 # frontend/
 pnpm exec vite --host 0.0.0.0 --port <port>
 ```
+
+For a live try over LAN HTTP, set `FUSION_CORS_ALLOWED_ORIGINS` on the dev backend to the exact frontend origin, including its port. Vite rewrites the upstream host, so the backend can reject writes while reads still work.
 
 Add `FUSION_ALLOW_PRIVATE_FEEDS=true` for local test feeds. Add `FUSION_ALLOW_PRIVATE_WEBHOOKS=true` for local webhook receivers. Anonymous mode also refuses webhook edits without it.

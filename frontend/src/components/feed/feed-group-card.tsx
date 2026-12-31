@@ -1,5 +1,12 @@
 import { AlertCircle, ChevronDown, ChevronRight, Folder, Pause, Pencil, Plus, Trash2 } from "lucide-react";
-import { memo, type Dispatch, type SetStateAction } from "react";
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { WithTooltip } from "@/components/common/with-tooltip";
 import { FeedFavicon } from "@/components/feed/feed-favicon";
 import {
@@ -282,6 +289,35 @@ export const FeedGroupHeader = memo(function FeedGroupHeader({
   onOpenDeleteGroup,
   t,
 }: FeedGroupHeaderProps) {
+  // The virtualizer unmounts rows past its overscan without firing blur, so
+  // the cleanup commits a still-active rename. The snapshot updates after
+  // commit so abandoned renders cannot leak into it, and Enter, Escape and
+  // blur consume the pending save synchronously so a same-batch unmount
+  // cannot save twice or save after a cancel.
+  const rename = useRef({ isEditing, group, onSaveGroupName, settled: false });
+
+  useLayoutEffect(() => {
+    const snapshot = rename.current;
+    snapshot.isEditing = isEditing;
+    snapshot.group = group;
+    snapshot.onSaveGroupName = onSaveGroupName;
+    // Re-arm so a later editing session on this row can still commit.
+    if (isEditing) snapshot.settled = false;
+  });
+
+  const consumePendingRename = () => {
+    rename.current.settled = true;
+  };
+
+  useEffect(() => {
+    return () => {
+      const snapshot = rename.current;
+      if (snapshot.isEditing && !snapshot.settled) {
+        snapshot.onSaveGroupName(snapshot.group);
+      }
+    };
+  }, []);
+
   return (
     <div
       className={cn(
@@ -305,11 +341,19 @@ export const FeedGroupHeader = memo(function FeedGroupHeader({
           <Input
             value={editingGroupName}
             onChange={(e) => onChangeEditingGroupName(e.target.value)}
-            onBlur={() => onSaveGroupName(group)}
+            onBlur={() => {
+              consumePendingRename();
+              onSaveGroupName(group);
+            }}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing)
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                consumePendingRename();
                 onSaveGroupName(group);
-              if (e.key === "Escape") onCancelEditingGroup();
+              }
+              if (e.key === "Escape") {
+                consumePendingRename();
+                onCancelEditingGroup();
+              }
             }}
             className="h-7 w-40 px-2 text-sm"
             aria-label={t("group.add.placeholder")}

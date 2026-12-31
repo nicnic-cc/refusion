@@ -1,4 +1,4 @@
-import { memo, useCallback, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useSyncExternalStore } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Webhook as WebhookIcon } from "lucide-react";
@@ -140,6 +140,11 @@ function subscribeEditor(listener: () => void) {
 
 // Mounted once on Manage feeds.
 export function CoverageWebhookEditor() {
+  // Navigating away or deleting the last feed can unmount this while the
+  // dialog is open. The store outlives the component, so clearing it on
+  // unmount keeps a later remount from reopening the stale dialog. Markers
+  // live on the same page, so no writer is left needing the state.
+  useEffect(() => () => setOpenEditor(null), []);
   const state = useSyncExternalStore(subscribeEditor, () => openEditor);
   const id = state?.id;
   const select = useCallback(

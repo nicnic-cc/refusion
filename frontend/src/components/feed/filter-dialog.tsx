@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -84,11 +84,23 @@ type FilterDialogProps = {
   filter?: AnyFilter;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  // Folder dialog only, for when the saved-filter list can still be loading
+  // at open time: the shell opens at once, but the editable form mounts only
+  // once `ready`, so a blank form can never save over a saved filter the
+  // user could not see yet. `error` is a first-load failure and `onRetry`
+  // fetches the list again; retained data keeps `ready` true through
+  // background refetches and refetch errors.
+  list?: {
+    ready: boolean;
+    loading: boolean;
+    error: unknown;
+    onRetry: () => void;
+  };
   // `feed` is shorthand for a feed target.
 } & ({ target: FilterTarget } | { feed: Feed });
 
 export function FilterDialog(props: FilterDialogProps) {
-  const { filter, open, onOpenChange } = props;
+  const { filter, open, onOpenChange, list } = props;
   const target: FilterTarget =
     "target" in props ? props.target : { kind: "feed", feed: props.feed };
   const { t } = useI18n();
@@ -116,13 +128,62 @@ export function FilterDialog(props: FilterDialogProps) {
             {description}
           </DialogDescription>
         </DialogHeader>
-        <FilterForm
-          target={target}
-          filter={filter}
-          onClose={() => onOpenChange(false)}
-        />
+        {!list || list.ready ? (
+          <FilterForm
+            target={target}
+            filter={filter}
+            onClose={() => onOpenChange(false)}
+          />
+        ) : list.loading || !list.error ? (
+          <FilterListPending />
+        ) : (
+          <FilterListFailure
+            error={list.error}
+            onRetry={list.onRetry}
+            onClose={() => onOpenChange(false)}
+          />
+        )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+// Stands in for the form while the saved-filter list is still loading: a
+// blank form could save over a filter that simply has not arrived.
+function FilterListPending() {
+  const { t } = useI18n();
+  return (
+    <div className="flex items-center justify-center gap-2 p-10 text-sm text-muted-foreground">
+      <Loader2 className="size-4 animate-spin" />
+      {t("article.list.loading")}
+    </div>
+  );
+}
+
+// First-load failure: the request error with a retry, and no form, so
+// nothing can be saved over a list the app could not read.
+function FilterListFailure({
+  error,
+  onRetry,
+  onClose,
+}: {
+  error: unknown;
+  onRetry: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-col gap-4 p-5">
+      <p className="text-sm text-destructive">
+        {apiErrorMessage(error, t("feedFilter.error.requestFailed"))}
+      </p>
+      <div className="flex items-center justify-end gap-3">
+        <Button variant="outline" onClick={onClose}>
+          {t("common.cancel")}
+        </Button>
+        <Button onClick={onRetry}>{t("article.list.retry")}</Button>
+      </div>
+    </div>
   );
 }
 

@@ -10,6 +10,7 @@ import { feedAPI, type Feed } from "@/lib/api";
 import { invalidateFilterViews } from "./feed-filters";
 import { queryKeys } from "./keys";
 import { pullQueryKey, useStartPull } from "./pull";
+import { webhooksQuery } from "./webhooks";
 
 export const feedQueries = {
   list: () =>
@@ -168,6 +169,9 @@ export function useDeleteFeed() {
       qc.invalidateQueries({ queryKey: queryKeys.items.all });
       // The server nulls the feed's bookmarks' feed_id and item_id, so every list changes.
       qc.invalidateQueries({ queryKey: queryKeys.bookmarks.all });
+      // Deleting the feed drops its webhook scopes on the server, so cached
+      // webhook scopes would keep pointing at a deleted feed.
+      qc.invalidateQueries({ queryKey: webhooksQuery.queryKey });
     },
   });
 }

@@ -45,7 +45,19 @@ export function useGroupFilters() {
     () => new Map((query.data ?? []).map((f) => [f.group_id, f])),
     [query.data],
   );
-  return { byGroupId, isLoading: query.isLoading };
+  return {
+    byGroupId,
+    isLoading: query.isLoading,
+    // The folder dialog gates its editable form on these: `data` defined
+    // ([] included) means the list is known, and a background refetch keeps
+    // `data` even when it fails, so an open form is never unmounted or
+    // blanked underneath the user. Only a first-load failure has no data.
+    listReady: query.data !== undefined,
+    listLoading: query.isFetching && query.data === undefined,
+    listError:
+      query.isError && query.data === undefined ? query.error : null,
+    refetch: query.refetch,
+  };
 }
 
 // Narrow subscription, like useFeedFilter.

@@ -115,7 +115,13 @@ function FeedsPage() {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const { byFeedId: feedFiltersById } = useFeedFilters();
-  const { byGroupId: groupFiltersById } = useGroupFilters();
+  const {
+    byGroupId: groupFiltersById,
+    listReady: groupFiltersReady,
+    listLoading: groupFiltersLoading,
+    listError: groupFiltersError,
+    refetch: refetchGroupFilters,
+  } = useGroupFilters();
   const hiddenCountsById = useHiddenCounts();
   const { data: webhooks } = useQuery(webhooksQuery);
   const webhookLookups = useMemo(
@@ -283,12 +289,10 @@ function FeedsPage() {
     });
   }, [deletingGroup, feeds, groups, t]);
 
+  const isLoadingData = isGroupsLoading || isFeedsLoading;
   // Same 300 ms grace as the article list: a load that beats the delay never
   // shows the skeleton, so fast revisits do not flash.
-  const showDataSkeleton = useDelayedFlag(
-    isGroupsLoading || isFeedsLoading,
-    300,
-  );
+  const showDataSkeleton = useDelayedFlag(isLoadingData, 300);
   if (showDataSkeleton) {
     return <FeedsSkeleton />;
   }
@@ -510,7 +514,9 @@ function FeedsPage() {
                   t={t}
                 />
 
-                {visibleGroups.length === 0 && (
+                {/* While groups or feeds load, an empty list means data has
+                    not arrived, not that filters exclude everything. */}
+                {!isLoadingData && visibleGroups.length === 0 && (
                   <div className="py-12 text-center text-sm text-muted-foreground">
                     {t("feeds.noMatch")}
                   </div>
@@ -545,6 +551,12 @@ function FeedsPage() {
           filter={groupFiltersById.get(filterGroup.id)}
           open={groupFilterDialogOpen}
           onOpenChange={setGroupFilterDialogOpen}
+          list={{
+            ready: groupFiltersReady,
+            loading: groupFiltersLoading,
+            error: groupFiltersError,
+            onRetry: () => void refetchGroupFilters(),
+          }}
         />
       )}
 

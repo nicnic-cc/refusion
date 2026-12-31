@@ -8,6 +8,7 @@ import { groupAPI, type Group } from "@/lib/api";
 import { invalidateFilterViews } from "./feed-filters";
 import { invalidateFilteredBookmarkLists } from "./feeds";
 import { queryKeys } from "./keys";
+import { webhooksQuery } from "./webhooks";
 
 export const groupQueries = {
   list: () =>
@@ -69,6 +70,9 @@ export function useDeleteGroup() {
       // hidden flags, counts and every list change.
       void invalidateFilterViews(qc);
       void invalidateFilteredBookmarkLists(qc);
+      // Deleting the group drops its webhook scopes on the server, so cached
+      // webhook scopes would keep pointing at a deleted group.
+      qc.invalidateQueries({ queryKey: webhooksQuery.queryKey });
     },
   });
 }
